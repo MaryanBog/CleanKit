@@ -260,9 +260,9 @@ private fun ExtractedItemCard(
                 text = if (isPlaying) {
                     stringRes(strings, "action_pause", "Pause")
                 } else {
-                    stringRes(strings, "action_play", "Play")
+                    stringRes(strings, "action_listen", "Listen")
                 },
-                bgColor = if (isPlaying) CleanRecColors.AccentCyan else ExtractorGreen,
+                bgColor = ExtractorGreen,
                 textColor = CleanRecColors.BgDark,
                 fontSize = 11.sp,
                 paddingH = 4.dp,

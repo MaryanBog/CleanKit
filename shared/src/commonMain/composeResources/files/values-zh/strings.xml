@@ -105,4 +105,6 @@
     <string name="hs_guide_step2_desc">CleanKit 会自动检测当前固件支持项并安全屏蔽受限页面。</string>
     <string name="hs_guide_step3_title">3. 随时返回</string>
     <string name="hs_guide_step3_desc">按系统返回键即可随时回到 CleanKit 主界面。</string>
+    <string name="action_listen">播放</string>
+    <string name="voice_tab_gallery">我的录音</string>
 </resources>

@@ -165,10 +165,10 @@ private fun AudioItemCard(
                 text = if (isPlaying) {
                     stringRes(strings, "action_pause", "Pause")
                 } else {
-                    stringRes(strings, "action_play", "Play")
+                    stringRes(strings, "action_listen", "Listen")
                 },
-                bgColor = if (isPlaying) CleanRecColors.AccentCyan else CleanRecColors.AccentSecondary,
-                textColor = if (isPlaying) CleanRecColors.BgDark else CleanRecColors.TextPrimary,
+                bgColor = CleanRecColors.AccentSecondary,
+                textColor = CleanRecColors.TextPrimary,
                 fontSize = 11.sp,
                 paddingH = 4.dp,
                 modifier = Modifier.weight(1f),

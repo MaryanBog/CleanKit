@@ -117,7 +117,7 @@ internal class AvCaptureEngine(
 
         videoThread = Thread { drainVideo(activeAudio) }.apply { start() }
         if (activeAudio) {
-            audioThread = Thread { captureAndEncodeAudio(minBufSize) }.apply { start() }
+            audioThread = Thread { captureAndEncodeAudio(minBufSize, sampleRate) }.apply { start() }
         }
 
         virtualDisplay = projection.createVirtualDisplay(
@@ -154,18 +154,34 @@ internal class AvCaptureEngine(
         }
     }
 
-    private fun captureAndEncodeAudio(bufferSize: Int) {
+    private fun captureAndEncodeAudio(bufferSize: Int, sampleRate: Int) {
         val encoder = audioEncoder ?: return
         val shortCount = bufferSize / 2
         val micShorts = ShortArray(shortCount)
         val internalShorts = ShortArray(shortCount)
         val mixedBytes = ByteArray(bufferSize)
         val info = MediaCodec.BufferInfo()
-        val startNs = System.nanoTime()
+
+        // Используем ту же базовую шкалу времени (System.nanoTime / 1000), что и Surface у VideoEncoder
+        val basePtsUs = System.nanoTime() / 1000L
+        var totalSamplesEncoded = 0L
 
         while (isCapturing.get()) {
-            val micRead = micRecord?.read(micShorts, 0, shortCount) ?: 0
-            val intRead = internalRecord?.read(internalShorts, 0, shortCount) ?: 0
+            val mic = micRecord
+            val internal = internalRecord
+
+            val micRead: Int
+            val intRead: Int
+
+            if (mic != null && internal != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                micRead = mic.read(micShorts, 0, shortCount)
+                val toRead = if (micRead > 0) micRead else shortCount
+                intRead = internal.read(internalShorts, 0, toRead, AudioRecord.READ_NON_BLOCKING)
+            } else {
+                micRead = mic?.read(micShorts, 0, shortCount) ?: 0
+                intRead = internal?.read(internalShorts, 0, shortCount) ?: 0
+            }
+
             val samples = maxOf(micRead, intRead)
 
             if (samples > 0) {
@@ -177,8 +193,13 @@ internal class AvCaptureEngine(
                 }
                 val inIndex = runCatching { encoder.dequeueInputBuffer(10_000L) }.getOrDefault(-1)
                 if (inIndex >= 0) {
-                    encoder.getInputBuffer(inIndex)?.apply { clear(); put(mixedBytes, 0, samples * 2) }
-                    encoder.queueInputBuffer(inIndex, 0, samples * 2, (System.nanoTime() - startNs) / 1000L, 0)
+                    encoder.getInputBuffer(inIndex)?.apply {
+                        clear()
+                        put(mixedBytes, 0, samples * 2)
+                    }
+                    val ptsUs = basePtsUs + (totalSamplesEncoded * 1_000_000L) / sampleRate
+                    totalSamplesEncoded += samples.toLong()
+                    encoder.queueInputBuffer(inIndex, 0, samples * 2, ptsUs, 0)
                 }
             }
 

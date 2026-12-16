@@ -105,4 +105,6 @@
     <string name="hs_guide_step2_desc">CleanKit заранее проверяет поддержку экранов на вашем телефоне.</string>
     <string name="hs_guide_step3_title">3. Быстрый возврат</string>
     <string name="hs_guide_step3_desc">Нажмите системную кнопку «Назад», чтобы вернуться в CleanKit.</string>
+    <string name="action_listen">Слушать</string>
+    <string name="voice_tab_gallery">Мои записи</string>
 </resources>

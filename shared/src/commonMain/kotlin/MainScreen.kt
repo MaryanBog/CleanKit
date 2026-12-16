@@ -159,7 +159,7 @@ fun MainScreen() {
 
                         BottomTabBar(
                             leftTitle = stringRes(strings, "tab_record", "Record"),
-                            rightTitle = stringRes(strings, "tab_gallery", "Recordings"),
+                            rightTitle = stringRes(strings, "voice_tab_gallery", "My Audio"),
                             selectedIndex = screenTab,
                             accentColor = CleanRecColors.AccentCyan,
                             activeTextColor = CleanRecColors.BgDark,
@@ -184,7 +184,7 @@ fun MainScreen() {
 
                         BottomTabBar(
                             leftTitle = stringRes(strings, "tab_record", "Record"),
-                            rightTitle = stringRes(strings, "tab_gallery", "Recordings"),
+                            rightTitle = stringRes(strings, "voice_tab_gallery", "My Audio"),
                             selectedIndex = voiceTab,
                             accentColor = CleanRecColors.AccentSecondary,
                             activeTextColor = CleanRecColors.TextPrimary,
