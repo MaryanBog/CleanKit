@@ -23,7 +23,9 @@ actual fun rememberVoiceRepository(): VoiceRepository {
         object : VoiceRepository {
             private val _playingId = MutableStateFlow<String?>(null)
             override val playingId: StateFlow<String?> = _playingId.asStateFlow()
+
             private var mediaPlayer: MediaPlayer? = null
+            private var loadedId: String? = null
 
             override suspend fun getRecordedAudios(prefix: String): List<RecordedAudio> = withContext(Dispatchers.IO) {
                 val result = mutableListOf<RecordedAudio>()
@@ -82,16 +84,37 @@ actual fun rememberVoiceRepository(): VoiceRepository {
             }
 
             override fun togglePlay(audio: RecordedAudio) {
-                val currentlyPlaying = _playingId.value
-                stopPlayback()
+                val player = mediaPlayer
 
-                if (currentlyPlaying == audio.id) {
+                // 1. Если эта же запись сейчас играет -> ставим на настоящую паузу
+                if (_playingId.value == audio.id && player != null) {
+                    try {
+                        if (player.isPlaying) {
+                            player.pause()
+                        }
+                    } catch (_: Exception) {
+                    }
+                    _playingId.value = null
                     return
                 }
 
+                // 2. Если эта же запись была на паузе -> продолжаем с места остановки
+                if (loadedId == audio.id && player != null) {
+                    try {
+                        player.start()
+                        _playingId.value = audio.id
+                        return
+                    } catch (_: Exception) {
+                        stopPlayback()
+                    }
+                }
+
+                // 3. Иначе сбрасываем предыдущий трек и запускаем новый с начала
+                stopPlayback()
+
                 try {
                     val uri = Uri.parse(audio.id)
-                    val player = MediaPlayer().apply {
+                    val newPlayer = MediaPlayer().apply {
                         setDataSource(context, uri)
                         setOnCompletionListener {
                             stopPlayback()
@@ -99,7 +122,8 @@ actual fun rememberVoiceRepository(): VoiceRepository {
                         prepare()
                         start()
                     }
-                    mediaPlayer = player
+                    mediaPlayer = newPlayer
+                    loadedId = audio.id
                     _playingId.value = audio.id
                 } catch (_: Exception) {
                     stopPlayback()
@@ -116,6 +140,7 @@ actual fun rememberVoiceRepository(): VoiceRepository {
                 } catch (_: Exception) {
                 }
                 mediaPlayer = null
+                loadedId = null
                 _playingId.value = null
             }
 
@@ -134,7 +159,7 @@ actual fun rememberVoiceRepository(): VoiceRepository {
             }
 
             override suspend fun deleteAudio(audio: RecordedAudio): Boolean = withContext(Dispatchers.IO) {
-                if (_playingId.value == audio.id) {
+                if (loadedId == audio.id || _playingId.value == audio.id) {
                     stopPlayback()
                 }
                 try {
