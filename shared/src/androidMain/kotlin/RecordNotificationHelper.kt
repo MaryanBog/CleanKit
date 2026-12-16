@@ -18,11 +18,11 @@ internal object RecordNotificationHelper {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val strings = loadNotifStrings()
 
-        val channelName = strings["notif_channel_name"] ?: "CleanRec Screen Recording"
+        val channelName = strings["notif_channel_name"] ?: "CleanKit Screen Recording"
         val title = if (isWaiting) {
-            strings["notif_wait_title"] ?: "CleanRec: Starting in 5s..."
+            strings["notif_wait_title"] ?: "CleanKit: Starting in 5s..."
         } else {
-            strings["notif_rec_title"] ?: "CleanRec: Recording screen"
+            strings["notif_rec_title"] ?: "CleanKit: Recording screen"
         }
         val body = if (isWaiting) {
             strings["notif_wait_body"] ?: "Open your target app — recording will start automatically"

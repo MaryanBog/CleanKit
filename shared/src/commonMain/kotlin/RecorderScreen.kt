@@ -179,7 +179,7 @@ private fun HeaderSection(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = stringRes(strings, "app_name", "CleanRec"),
+            text = stringRes(strings, "app_name", "CleanKit"),
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = CleanRecColors.TextPrimary

@@ -2,14 +2,14 @@ import androidx.compose.runtime.*
 import platform.Foundation.NSUserDefaults
 
 @Composable
-actual fun rememberShouldShowOnboarding(): Pair<Boolean, () -> Unit> {
+actual fun rememberShouldShowOnboarding(key: String): Pair<Boolean, () -> Unit> {
     val defaults = remember { NSUserDefaults.standardUserDefaults }
-    var shouldShow by remember {
-        mutableStateOf(!defaults.boolForKey("onboarding_done"))
+    var shouldShow by remember(key) {
+        mutableStateOf(!defaults.boolForKey(key))
     }
 
     val markDone: () -> Unit = {
-        defaults.setBool(true, forKey = "onboarding_done")
+        defaults.setBool(true, forKey = key)
         shouldShow = false
     }
 

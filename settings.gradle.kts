@@ -1,4 +1,4 @@
-rootProject.name = "CleanRec"
+rootProject.name = "CleanKit"
 
 include(":androidApp")
 include(":shared")

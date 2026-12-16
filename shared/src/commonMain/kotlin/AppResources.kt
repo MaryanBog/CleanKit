@@ -1,6 +1,6 @@
 import androidx.compose.runtime.*
 import androidx.compose.ui.text.intl.Locale
-import cleanrec.shared.generated.resources.Res
+import cleankit.shared.generated.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 private val StringRegex = Regex("""<string name="([^"]+)">([^<]*)</string>""")

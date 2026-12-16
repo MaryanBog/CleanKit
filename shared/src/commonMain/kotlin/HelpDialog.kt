@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -12,9 +13,17 @@ import androidx.compose.ui.window.Dialog
 
 @Composable
 fun HelpDialog(
+    tool: CleanKitTool,
     strings: Map<String, String>,
     onDismiss: () -> Unit
 ) {
+    val accentBtn = when (tool) {
+        CleanKitTool.VOICE_RECORDER -> CleanRecColors.AccentSecondary
+        CleanKitTool.AUDIO_EXTRACTOR -> Color(0xFF2EE59D)
+        CleanKitTool.HIDDEN_SETTINGS -> Color(0xFFFF9F1C)
+        else -> CleanRecColors.AccentCyan
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -31,42 +40,143 @@ fun HelpDialog(
                 color = CleanRecColors.TextPrimary
             )
 
-            GuideStepItem(
-                badge = "REC",
-                badgeColor = CleanRecColors.AccentCyan,
-                title = stringRes(strings, "guide_step1_title", "1. Start recording"),
-                desc = stringRes(
-                    strings,
-                    "guide_step1_desc",
-                    "Tap START and allow capture. You have 5 seconds to open your game or app."
-                )
-            )
+            when (tool) {
+                CleanKitTool.VOICE_RECORDER -> {
+                    GuideStepItem(
+                        badge = "DSP",
+                        badgeColor = CleanRecColors.AccentSecondary,
+                        title = stringRes(strings, "voice_guide_step1_title", "1. Enable chip filters"),
+                        desc = stringRes(
+                            strings,
+                            "voice_guide_step1_desc",
+                            "Turn on Noise Suppressor and Auto Gain if supported by your device chip."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "LOCK",
+                        badgeColor = CleanRecColors.AccentCyan,
+                        title = stringRes(strings, "voice_guide_step2_title", "2. Record with screen off"),
+                        desc = stringRes(
+                            strings,
+                            "voice_guide_step2_desc",
+                            "Tap record and lock your phone — recording continues safely in the background."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "M4A",
+                        badgeColor = Color(0xFF2EE59D),
+                        title = stringRes(strings, "voice_guide_step3_title", "3. Stop & save"),
+                        desc = stringRes(
+                            strings,
+                            "voice_guide_step3_desc",
+                            "Tap Stop in the app or notification shade. Files are saved to Music/CleanKit."
+                        )
+                    )
+                }
 
-            GuideStepItem(
-                badge = "STOP",
-                badgeColor = CleanRecColors.AccentRed,
-                title = stringRes(strings, "guide_step2_title", "2. Stop recording"),
-                desc = stringRes(
-                    strings,
-                    "guide_step2_desc",
-                    "Pull down the notification shade and tap Stop, or return to CleanRec."
-                )
-            )
+                CleanKitTool.AUDIO_EXTRACTOR -> {
+                    GuideStepItem(
+                        badge = "PICK",
+                        badgeColor = Color(0xFF2EE59D),
+                        title = stringRes(strings, "extract_guide_step1_title", "1. Select a video"),
+                        desc = stringRes(
+                            strings,
+                            "extract_guide_step1_desc",
+                            "Tap SELECT VIDEO FILE and pick any screen recording or video clip."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "COPY",
+                        badgeColor = CleanRecColors.AccentCyan,
+                        title = stringRes(strings, "extract_guide_step2_title", "2. Zero-loss extraction"),
+                        desc = stringRes(
+                            strings,
+                            "extract_guide_step2_desc",
+                            "The original audio stream is copied directly into .m4a without re-encoding."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "PLAY",
+                        badgeColor = CleanRecColors.AccentSecondary,
+                        title = stringRes(strings, "extract_guide_step3_title", "3. Listen & Share"),
+                        desc = stringRes(
+                            strings,
+                            "extract_guide_step3_desc",
+                            "Play or share the extracted .m4a track right from the list below."
+                        )
+                    )
+                }
 
-            GuideStepItem(
-                badge = "CUT",
-                badgeColor = CleanRecColors.AccentSecondary,
-                title = stringRes(strings, "guide_step3_title", "3. Trim & Share"),
-                desc = stringRes(
-                    strings,
-                    "guide_step3_desc",
-                    "Open Recordings, tap Trim, set start and end points, and save a clean clip."
-                )
-            )
+                CleanKitTool.HIDDEN_SETTINGS -> {
+                    GuideStepItem(
+                        badge = "OS",
+                        badgeColor = Color(0xFFFF9F1C),
+                        title = stringRes(strings, "hs_guide_step1_title", "1. Built-in Android menus"),
+                        desc = stringRes(
+                            strings,
+                            "hs_guide_step1_desc",
+                            "Open deep system settings like Notification History or Radio Info in one tap."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "SAFE",
+                        badgeColor = Color(0xFF2EE59D),
+                        title = stringRes(strings, "hs_guide_step2_title", "2. Auto firmware check"),
+                        desc = stringRes(
+                            strings,
+                            "hs_guide_step2_desc",
+                            "CleanKit checks your phone firmware first and disables unsupported items safely."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "BACK",
+                        badgeColor = CleanRecColors.AccentCyan,
+                        title = stringRes(strings, "hs_guide_step3_title", "3. Return anytime"),
+                        desc = stringRes(
+                            strings,
+                            "hs_guide_step3_desc",
+                            "Press the system Back gesture or button to return straight to CleanKit."
+                        )
+                    )
+                }
+
+                else -> {
+                    GuideStepItem(
+                        badge = "REC",
+                        badgeColor = CleanRecColors.AccentCyan,
+                        title = stringRes(strings, "guide_step1_title", "1. Start recording"),
+                        desc = stringRes(
+                            strings,
+                            "guide_step1_desc",
+                            "Tap START and allow capture. You have 5 seconds to open your game or app."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "STOP",
+                        badgeColor = CleanRecColors.AccentRed,
+                        title = stringRes(strings, "guide_step2_title", "2. Stop recording"),
+                        desc = stringRes(
+                            strings,
+                            "guide_step2_desc",
+                            "Pull down the notification shade and tap Stop, or return to CleanKit."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "CUT",
+                        badgeColor = CleanRecColors.AccentSecondary,
+                        title = stringRes(strings, "guide_step3_title", "3. Trim & Share"),
+                        desc = stringRes(
+                            strings,
+                            "guide_step3_desc",
+                            "Open Recordings, tap Trim, set start and end points, and save a clean clip."
+                        )
+                    )
+                }
+            }
 
             CleanRecActionButton(
                 text = stringRes(strings, "guide_got_it", "Got it"),
-                bgColor = CleanRecColors.AccentCyan,
+                bgColor = accentBtn,
                 textColor = CleanRecColors.BgDark,
                 fontSize = 14.sp,
                 paddingV = 12.dp,
@@ -80,7 +190,7 @@ fun HelpDialog(
 @Composable
 private fun GuideStepItem(
     badge: String,
-    badgeColor: androidx.compose.ui.graphics.Color,
+    badgeColor: Color,
     title: String,
     desc: String
 ) {
