@@ -7,6 +7,8 @@
     <string name="mic_title">麦克风音频</string>
     <string name="mic_on_desc">已开启 (AAC 128 kbps)</string>
     <string name="mic_off_desc">已静音</string>
+    <string name="internal_audio_title">系统内录音频</string>
+    <string name="internal_audio_on_desc">录制游戏与应用声音 (Android 10+)</string>
     <string name="quality_title">视频画质</string>
     <string name="tab_record">录制</string>
     <string name="tab_gallery">我的视频</string>
@@ -40,5 +42,4 @@
     <string name="notif_rec_title">CleanRec：正在录制屏幕</string>
     <string name="notif_rec_body">点击“停止”以结束并保存视频</string>
     <string name="notif_action_stop">停止</string>
-
 </resources>

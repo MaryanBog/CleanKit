@@ -7,6 +7,8 @@
     <string name="mic_title">Microphone audio</string>
     <string name="mic_on_desc">Enabled (AAC 128 kbps)</string>
     <string name="mic_off_desc">Muted</string>
+    <string name="internal_audio_title">System audio</string>
+    <string name="internal_audio_on_desc">Device &amp; game sound (Android 10+)</string>
     <string name="quality_title">Video quality</string>
     <string name="tab_record">Record</string>
     <string name="tab_gallery">Recordings</string>

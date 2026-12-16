@@ -29,7 +29,7 @@ fun rememberAppStrings(selectedLang: String): Map<String, String> {
         }
         val xmlText = xmlBytes.decodeToString()
         strings = StringRegex.findAll(xmlText).associate { match ->
-            match.groupValues.get(1) to match.groupValues.get(2)
+            match.groupValues[1] to match.groupValues[2].replace("&amp;", "&")
         }
     }
 

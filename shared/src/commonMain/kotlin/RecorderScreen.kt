@@ -28,6 +28,7 @@ fun RecorderScreen(
     val isRecording by recorder.isRecording.collectAsState()
 
     var recordMic by rememberSaveable { mutableStateOf(true) }
+    var recordInternal by rememberSaveable { mutableStateOf(true) }
     var qualityHeight by rememberSaveable { mutableStateOf(1080) }
     var elapsedSeconds by remember { mutableStateOf(0) }
 
@@ -92,7 +93,9 @@ fun RecorderScreen(
                             if (isRecording) {
                                 recorder.stopRecording()
                             } else {
-                                recorder.startRecording(RecordingConfig(recordMic, qualityHeight))
+                                recorder.startRecording(
+                                    RecordingConfig(recordMic, recordInternal, qualityHeight)
+                                )
                             }
                         }
                     )
@@ -108,6 +111,8 @@ fun RecorderScreen(
                         isRecording = isRecording,
                         recordMic = recordMic,
                         onRecordMicChange = { recordMic = it },
+                        recordInternal = recordInternal,
+                        onRecordInternalChange = { recordInternal = it },
                         qualityHeight = qualityHeight,
                         onQualityChange = { qualityHeight = it },
                         strings = strings
@@ -144,7 +149,9 @@ fun RecorderScreen(
                             if (isRecording) {
                                 recorder.stopRecording()
                             } else {
-                                recorder.startRecording(RecordingConfig(recordMic, qualityHeight))
+                                recorder.startRecording(
+                                    RecordingConfig(recordMic, recordInternal, qualityHeight)
+                                )
                             }
                         }
                     )
@@ -154,6 +161,8 @@ fun RecorderScreen(
                     isRecording = isRecording,
                     recordMic = recordMic,
                     onRecordMicChange = { recordMic = it },
+                    recordInternal = recordInternal,
+                    onRecordInternalChange = { recordInternal = it },
                     qualityHeight = qualityHeight,
                     onQualityChange = { qualityHeight = it },
                     strings = strings
@@ -224,6 +233,8 @@ private fun SettingsCard(
     isRecording: Boolean,
     recordMic: Boolean,
     onRecordMicChange: (Boolean) -> Unit,
+    recordInternal: Boolean,
+    onRecordInternalChange: (Boolean) -> Unit,
     qualityHeight: Int,
     onQualityChange: (Int) -> Unit,
     strings: Map<String, String>
@@ -234,40 +245,31 @@ private fun SettingsCard(
             .clip(CleanRecShapes.Dialog)
             .background(CleanRecColors.SurfaceDark)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringRes(strings, "mic_title", "Microphone"),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CleanRecColors.TextPrimary
-                )
-                Text(
-                    text = if (recordMic) {
-                        stringRes(strings, "mic_on_desc", "Enabled")
-                    } else {
-                        stringRes(strings, "mic_off_desc", "Muted")
-                    },
-                    fontSize = 12.sp,
-                    color = CleanRecColors.TextSecondary
-                )
-            }
-            Switch(
-                checked = recordMic,
-                onCheckedChange = { if (!isRecording) onRecordMicChange(it) },
-                enabled = !isRecording,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = CleanRecColors.BgDark,
-                    checkedTrackColor = CleanRecColors.AccentCyan
-                )
-            )
-        }
+        AudioToggleRow(
+            title = stringRes(strings, "mic_title", "Microphone audio"),
+            subtitle = if (recordMic) {
+                stringRes(strings, "mic_on_desc", "Enabled (AAC 128 kbps)")
+            } else {
+                stringRes(strings, "mic_off_desc", "Muted")
+            },
+            checked = recordMic,
+            enabled = !isRecording,
+            onCheckedChange = onRecordMicChange
+        )
+
+        AudioToggleRow(
+            title = stringRes(strings, "internal_audio_title", "System audio"),
+            subtitle = if (recordInternal) {
+                stringRes(strings, "internal_audio_on_desc", "Device & game sound (Android 10+)")
+            } else {
+                stringRes(strings, "mic_off_desc", "Muted")
+            },
+            checked = recordInternal,
+            enabled = !isRecording,
+            onCheckedChange = onRecordInternalChange
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -275,7 +277,7 @@ private fun SettingsCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringRes(strings, "quality_title", "Quality"),
+                text = stringRes(strings, "quality_title", "Video quality"),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = CleanRecColors.TextPrimary
@@ -296,5 +298,43 @@ private fun SettingsCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AudioToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = CleanRecColors.TextPrimary
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = CleanRecColors.TextSecondary
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = { if (enabled) onCheckedChange(it) },
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = CleanRecColors.BgDark,
+                checkedTrackColor = CleanRecColors.AccentCyan
+            )
+        )
     }
 }

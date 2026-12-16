@@ -46,17 +46,16 @@ actual fun rememberScreenRecorder(): ScreenRecorderController {
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            // Запускаем сервис СРАЗУ, пока приложение на переднем плане
             val startIntent = Intent(context, ScreenRecordService::class.java).apply {
                 action = ScreenRecordService.ACTION_START
                 putExtra(ScreenRecordService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenRecordService.EXTRA_DATA, result.data)
                 putExtra(ScreenRecordService.EXTRA_RECORD_MIC, pendingConfig.recordMic)
+                putExtra(ScreenRecordService.EXTRA_RECORD_INTERNAL, pendingConfig.recordInternal)
                 putExtra(ScreenRecordService.EXTRA_QUALITY, pendingConfig.qualityHeight)
             }
             ContextCompat.startForegroundService(context, startIntent)
 
-            // Сворачиваем CleanRec на рабочий стол
             context.findActivity()?.moveTaskToBack(true)
         }
     }
@@ -74,8 +73,10 @@ actual fun rememberScreenRecorder(): ScreenRecorderController {
             override fun startRecording(config: RecordingConfig) {
                 pendingConfig = config
                 val neededPermissions = mutableListOf<String>()
+                val needsAudioPermission = config.recordMic ||
+                        (config.recordInternal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
 
-                if (config.recordMic && ContextCompat.checkSelfPermission(
+                if (needsAudioPermission && ContextCompat.checkSelfPermission(
                         context, Manifest.permission.RECORD_AUDIO
                     ) != PackageManager.PERMISSION_GRANTED
                 ) {

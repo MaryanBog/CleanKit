@@ -3,6 +3,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class RecordingConfig(
     val recordMic: Boolean = true,
+    val recordInternal: Boolean = true,
     val qualityHeight: Int = 1080
 )
 
@@ -14,3 +15,4 @@ interface ScreenRecorderController {
 
 @Composable
 expect fun rememberScreenRecorder(): ScreenRecorderController
+

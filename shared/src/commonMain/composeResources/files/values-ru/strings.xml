@@ -7,6 +7,8 @@
     <string name="mic_title">Звук с микрофона</string>
     <string name="mic_on_desc">Включён (AAC 128 kbps)</string>
     <string name="mic_off_desc">Без звука</string>
+    <string name="internal_audio_title">Системный звук</string>
+    <string name="internal_audio_on_desc">Звуки игр и приложений (Android 10+)</string>
     <string name="quality_title">Качество видео</string>
     <string name="tab_record">Запись</string>
     <string name="tab_gallery">Мои видео</string>
@@ -40,5 +42,4 @@
     <string name="notif_rec_title">CleanRec: Идёт запись экрана</string>
     <string name="notif_rec_body">Нажмите «Стоп», чтобы завершить и сохранить видео</string>
     <string name="notif_action_stop">Стоп</string>
-
 </resources>

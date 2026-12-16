@@ -1,11 +1,59 @@
-[![Obsolete project](https://jb.gg/badges/obsolete-plastic.svg)](https://github.com/JetBrains#jetbrains-on-github)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-# [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) mobile application
+# CleanRec — Нативные утилиты Android (KMP + Compose Multiplatform)
 
-This template has been archived.
+**CleanRec** — лёгкое и быстрое офлайн-приложение без рекламы, встроенных покупок, водяных знаков и сбора данных. 
 
-* To create Compose Multiplatform projects, use the [Kotlin Multiplatform wizard](https://kmp.jetbrains.com/).
-  Make sure to enable the **Share UI** option.
-* To learn how to build Compose Multiplatform projects, see the [Get started with Compose Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-multiplatform-getting-started.html) tutorial.
+Главная идея проекта — вернуть владельцам смартфонов (особенно бюджетных и средних моделей с урезанными прошивками) нативные возможности Android, которые уже встроены в систему, но часто отключены производителями.
 
-  If you have an idea on how to improve the tutorial, create a pull request to the [documentation repository](https://github.com/JetBrains/kotlin-multiplatform-dev-docs).
+---
+
+## Принципы архитектуры
+* **Ноль лишних разрешений на старте:** Каждая утилита работает изолированно и запрашивает только те права, которые нужны конкретно ей в момент запуска.
+* **100% нативный движок:** Работа напрямую со стандартными API Android (`MediaProjection`, `AudioPlaybackCapture`, `MediaCodec`, `MediaMuxer`, `MediaExtractor`, `MediaStore`) без тяжёлых сторонних библиотек.
+* **Полный офлайн и приватность:** Никакой аналитики, трекеров и фоновой активности.
+* **Мультиязычность:** Поддержка **English**, **Русский**, **简体中文** с мгновенным переключением в один тап.
+
+---
+
+## Текущий модуль: Запись экрана и звука (Реализовано)
+
+### 1. Захват видео и экрана
+* Выбор разрешения **720p (HD)** и **1080p (Full HD)** с сохранением пропорций экрана (H.264, 30 FPS, 6 Мбит/с).
+* Обратный отсчёт **5 секунд** перед стартом со сворачиванием приложения, чтобы успеть открыть нужную игру или программу.
+* Управление записью из шторки уведомлений (`ScreenRecordService`) с живым таймером и кнопкой **«Стоп»**.
+
+### 2. Запись и микширование звука (v1.1)
+* **Системный звук (`AudioPlaybackCapture`, Android 10+):** Чистый захват внутреннего звука игр, видео и приложений напрямую из системы без шумов комнаты.
+* **Звук с микрофона:** Запись голоса и внешних звуков (AAC, 128 kbps, 44.1 kHz).
+* **Одновременный режим (Система + Микрофон):** Программный аудио-микшер на базе `AudioRecord` и `MediaCodec`, объединяющий звук игры и голос в одну дорожку.
+
+### 3. Встроенная галерея и быстрый тример
+* Список записей из системной папки `Movies/CleanRec` через `MediaStore`.
+* **Видеорезак без потери качества:** Мгновенная обрезка роликов на базе `MediaExtractor` и `MediaMuxer` без перекодирования, с предпросмотром кадров и шагом подгонки `±1с`.
+
+---
+
+## План развития: Хаб нативных утилит (v2.0+)
+
+Переход к формату модульного хаба инструментов (по принципу изолированных карточек), где пользователь запускает только нужную утилиту:
+
+1. **Запись экрана и звука** *(готово)* — захват экрана, системного аудио и микрофона с быстрой обрезкой.
+2. **Умный диктофон** — запись голоса с активацией встроенных аппаратных фильтров Android (`NoiseSuppressor` — шумоподавление, `AutomaticGainControl` — выравнивание громкости), которые часто скрыты в бюджетных смартфонах.
+3. **Видео-компрессор и аудио-экстрактор** — сжатие тяжёлых видеофайлов перед отправкой в мессенджеры и извлечение звуковой дорожки (`.m4a`) на базе уже готового движка `MediaExtractor` + `MediaCodec`.
+4. **Скрытые системные экраны Android** — быстрый доступ в один тап к стандартным, но спрятанным разделам ОС (история уведомлений, инженерные настройки сети, статистика батареи и памяти).
+5. **Чистый сканер QR и штрихкодов** — быстрое распознавание без рекламы, браузерных редиректов и трекеров.
+
+---
+
+## Стек технологий
+* **Kotlin Multiplatform (KMP)** + **Compose Multiplatform**
+* **Android Native APIs:** `MediaProjection`, `AudioPlaybackCaptureConfiguration`, `AudioRecord`, `MediaCodec`, `MediaMuxer`, `MediaExtractor`, `MediaStore`
+
+---
+
+## Брендинг и позиционирование (v2.0+)
+
+* **Имя приложения (под иконкой):** `CleanKit` *(развитие линейки CleanRec)*
+* **Название в Google Play (EN, 27/30 симв.):** `CleanKit: Screen Rec & Tools`
+* **Название в Google Play (RU, 28/30 симв.):** `CleanKit: Запись экрана и звук`
+* **Название в Google Play (ZH, 16/30 симв.):** `CleanKit：屏幕录制与实用工具`
+* **Концепция:** Модульный хаб нативных инструментов Android. Возвращает бюджетным и средним смартфонам встроенные возможности системы, без рекламы, трекеров и лишних разрешений на старте.
