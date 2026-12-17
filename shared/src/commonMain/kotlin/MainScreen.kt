@@ -23,6 +23,7 @@ fun MainScreen() {
 
     var screenTab by rememberSaveable { mutableStateOf(0) }
     var voiceTab by rememberSaveable { mutableStateOf(0) }
+    var extractTab by rememberSaveable { mutableStateOf(0) }
     var ttsTab by rememberSaveable { mutableStateOf(0) }
     var wsTab by rememberSaveable { mutableStateOf(0) }
 
@@ -186,8 +187,25 @@ fun MainScreen() {
                     CleanKitTool.AUDIO_EXTRACTOR -> {
                         val voiceRepository = rememberVoiceRepository()
                         Box(modifier = Modifier.weight(1f)) {
-                            AudioExtractorScreen(repository = voiceRepository, strings = strings)
+                            AudioExtractorScreen(
+                                repository = voiceRepository,
+                                selectedTab = extractTab,
+                                strings = strings,
+                                onSwitchToFiles = { extractTab = 1 }
+                            )
                         }
+
+                        BottomTabBar(
+                            leftTitle = stringRes(strings, "ws_tab_tools", "Tools"),
+                            rightTitle = stringRes(strings, "ws_tab_files", "Created Files"),
+                            selectedIndex = extractTab,
+                            accentColor = Color(0xFF2EE59D),
+                            activeTextColor = CleanRecColors.BgDark,
+                            onSelect = { idx ->
+                                if (idx == 0) voiceRepository.stopPlayback()
+                                extractTab = idx
+                            }
+                        )
                     }
 
                     CleanKitTool.HIDDEN_SETTINGS -> {

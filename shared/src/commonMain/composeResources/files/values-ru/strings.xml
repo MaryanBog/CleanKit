@@ -72,9 +72,9 @@
     <string name="voice_guide_step3_title">3. Остановка и сохранение</string>
     <string name="voice_guide_step3_desc">Нажмите «Стоп» в приложении или шторке. Файл сохранится в Music/CleanKit.</string>
     <string name="action_pause">Пауза</string>
-    <string name="extract_subtitle">Выберите любое видео, чтобы скопировать звуковую дорожку в .m4a без потери качества</string>
+    <string name="extract_subtitle">Извлечь звук в .m4a или убрать уличный шум из видео без потери качества</string>
     <string name="extract_working">ИЗВЛЕЧЕНИЕ...</string>
-    <string name="extract_btn_pick">ВЫБРАТЬ ВИДЕОФАЙЛ</string>
+    <string name="extract_btn_pick">ИЗВЛЕЧЬ ЗВУК (.M4A)</string>
     <string name="extract_done">Сохранено в Music/CleanKit (.m4a)</string>
     <string name="extract_no_audio">В этом видео нет звуковой дорожки</string>
     <string name="extract_error">Неподдерживаемый аудиокодек в видео</string>
@@ -164,4 +164,13 @@
     <string name="filter_video">Видео</string>
     <string name="filter_audio">Аудио</string>
     <string name="filter_photo">Фото</string>
+    <string name="extract_btn_mute">УБРАТЬ ЗВУК ИЗ ВИДЕО</string>
+    <string name="extract_muted_done">Немое видео сохранено в Movies/CleanRec!</string>
+    <string name="extract_btn_quiet">ПРИГЛУШИТЬ ЗВУК ДО 15%</string>
+    <string name="extract_quiet_done">Видео с тихим фоном (15%) сохранено!</string>
+    <string name="ws_merge_title">Склеить клипы в один</string>
+    <string name="ws_merge_desc">Выберите 2 или больше видео — CleanKit объединит их в один .mp4 без потери качества</string>
+    <string name="ws_mirror_title">Отразить видео по горизонтали</string>
+    <string name="ws_mirror_desc">Исправляет зеркальный текст с фронтальной камеры одним нажатием</string>
+    <string name="ws_btn_clips">КЛИПЫ</string>
 </resources>

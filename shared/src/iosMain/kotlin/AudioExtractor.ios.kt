@@ -10,6 +10,8 @@ actual fun rememberAudioExtractor(onSuccess: () -> Unit): AudioExtractorControll
             override val status: StateFlow<ExtractStatus> = MutableStateFlow(ExtractStatus.IDLE)
             override val lastExtractedName: StateFlow<String?> = MutableStateFlow(null)
             override fun pickAndExtractVideo() {}
+            override fun pickAndMuteVideo() {}
+            override fun pickAndQuietVideo() {}
             override fun resetStatus() {}
         }
     }

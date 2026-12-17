@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class MediaWorkshopOp {
     GRAB_COVER,
+    MERGE_VIDEOS,
+    MIRROR_VIDEO,
     CLEAN_PHOTO_EXIF,
     COMPRESS_PHOTO
 }

@@ -56,9 +56,9 @@
     <string name="voice_guide_step2_title">2. Record with screen off</string>
     <string name="voice_guide_step2_desc">Tap record and lock your phone — recording continues safely in the background.</string>
     <string name="voice_guide_step3_title">3. Stop     <string name="action_pause">Pause</string>
-    <string name="extract_subtitle">Pick any video to copy its original audio track to .m4a without quality loss</string>
+    <string name="extract_subtitle">Extract clean .m4a audio or remove street noise from video without quality loss</string>
     <string name="extract_working">EXTRACTING...</string>
-    <string name="extract_btn_pick">SELECT VIDEO FILE</string>
+    <string name="extract_btn_pick">EXTRACT AUDIO (.M4A)</string>
     <string name="extract_done">Saved to Music/CleanKit (.m4a)</string>
     <string name="extract_no_audio">This video has no audio track</string>
     <string name="extract_error">Unsupported audio codec in video</string>
@@ -104,4 +104,13 @@
     <string name="filter_video">Video</string>
     <string name="filter_audio">Audio</string>
     <string name="filter_photo">Photo</string>
+    <string name="extract_btn_mute">REMOVE AUDIO FROM VIDEO</string>
+    <string name="extract_muted_done">Muted video saved to Movies/CleanRec!</string>
+    <string name="extract_btn_quiet">LOWER VIDEO AUDIO TO 15%</string>
+    <string name="extract_quiet_done">Soft-audio video (15%) saved!</string>
+    <string name="ws_merge_title">Merge Video Clips</string>
+    <string name="ws_merge_desc">Pick 2 or more clips and join them into one .mp4 without quality loss</string>
+    <string name="ws_mirror_title">Mirror Video</string>
+    <string name="ws_mirror_desc">Flip selfie-camera videos horizontally so text reads normally</string>
+    <string name="ws_btn_clips">CLIPS</string>
 </resources>

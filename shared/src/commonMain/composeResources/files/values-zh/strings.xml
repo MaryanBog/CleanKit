@@ -72,9 +72,9 @@
     <string name="voice_guide_step3_title">3. 停止并保存</string>
     <string name="voice_guide_step3_desc">在应用内或通知栏点击“停止”，音频将保存至 Music/CleanKit。</string>
     <string name="action_pause">暂停</string>
-    <string name="extract_subtitle">选择任意视频，无损提取原始音轨并保存为 .m4a 文件</string>
+    <string name="extract_subtitle">无损提取 .m4a 音轨，或一键去除视频中的环境杂音</string>
     <string name="extract_working">正在提取...</string>
-    <string name="extract_btn_pick">选择视频文件</string>
+    <string name="extract_btn_pick">提取音频 (.M4A)</string>
     <string name="extract_done">已保存至 Music/CleanKit (.m4a)</string>
     <string name="extract_no_audio">该视频不包含音轨</string>
     <string name="extract_error">不支持的视频音频编码</string>
@@ -164,4 +164,13 @@
     <string name="filter_video">视频</string>
     <string name="filter_audio">音频</string>
     <string name="filter_photo">图片</string>
+    <string name="extract_btn_mute">去除视频声音 (.MP4)</string>
+    <string name="extract_muted_done">无声视频已保存至 Movies/CleanRec！</string>
+    <string name="extract_btn_quiet">将视频音量降至 15%</string>
+    <string name="extract_quiet_done">低噪视频 (15% 音量) 已保存！</string>
+    <string name="ws_merge_title">无损合并多个视频</string>
+    <string name="ws_merge_desc">选择 2 个或更多片段，无需重新编码即可瞬间拼接为一个 .mp4</string>
+    <string name="ws_mirror_title">视频水平镜像翻转</string>
+    <string name="ws_mirror_desc">一键修正前置摄像头自拍视频中的镜像反转文字</string>
+    <string name="ws_btn_clips">多选视频</string>
 </resources>

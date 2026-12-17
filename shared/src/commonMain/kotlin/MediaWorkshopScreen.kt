@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 
 val WorkshopBlue = Color(0xFF4DA6FF)
@@ -161,6 +162,32 @@ fun MediaWorkshopScreen(
             )
 
             WorkshopToolRow(
+                badge = "MP4 • MERGE",
+                title = stringRes(strings, "ws_merge_title", "Merge Video Clips"),
+                description = stringRes(
+                    strings,
+                    "ws_merge_desc",
+                    "Pick 2 or more clips and join them into one .mp4 without quality loss"
+                ),
+                buttonText = stringRes(strings, "ws_btn_clips", "CLIPS"),
+                enabled = !isBusy,
+                onClick = { workshop.runOperation(MediaWorkshopOp.MERGE_VIDEOS) }
+            )
+
+            WorkshopToolRow(
+                badge = "MP4 • FLIP",
+                title = stringRes(strings, "ws_mirror_title", "Mirror Video"),
+                description = stringRes(
+                    strings,
+                    "ws_mirror_desc",
+                    "Flip selfie-camera videos horizontally so text reads normally"
+                ),
+                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
+                enabled = !isBusy,
+                onClick = { workshop.runOperation(MediaWorkshopOp.MIRROR_VIDEO) }
+            )
+
+            WorkshopToolRow(
                 badge = "EXIF • CLEAN",
                 title = stringRes(strings, "ws_exif_title", "Clean Photo Metadata"),
                 description = stringRes(
@@ -188,7 +215,7 @@ fun MediaWorkshopScreen(
         }
     } else {
         UnifiedMediaGallery(
-            defaultFilter = MediaFilter.PHOTO,
+            defaultFilter = MediaFilter.ALL,
             accentColor = WorkshopBlue,
             activeTextColor = CleanRecColors.BgDark,
             strings = strings,
@@ -293,34 +320,73 @@ private fun CoverFramePickerDialog(
     val initialMs = remember(durationMs) { minOf(1000L, durationMs / 2L) }
     var sliderMs by remember(durationMs) { mutableStateOf(initialMs.toFloat()) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        BoxWithConstraints {
-            val isLandscape = maxWidth > maxHeight
-            val previewHeight = if (isLandscape) 120.dp else 200.dp
+    val stepSeek: (Long) -> Unit = { deltaMs ->
+        val next = (sliderMs.toLong() + deltaMs).coerceIn(0L, durationMs)
+        sliderMs = next.toFloat()
+        onSeek(next)
+    }
 
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = CleanRecColors.BgDark
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .clip(CleanRecShapes.Dialog)
-                    .background(CleanRecColors.SurfaceDark)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(
+                        horizontal = CleanRecDimens.ScreenPaddingH,
+                        vertical = 10.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = stringRes(strings, "ws_cover_title", "Cover Frame Grabber"),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CleanRecColors.TextPrimary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringRes(strings, "trim_cancel", "Cancel"),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CleanRecColors.TextPrimary,
+                        modifier = Modifier
+                            .clip(CleanRecShapes.Button)
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+
+                    Text(
+                        text = stringRes(strings, "ws_cover_title", "Cover Frame Grabber"),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CleanRecColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    CleanRecActionButton(
+                        text = stringRes(strings, "trim_save", "Save"),
+                        bgColor = WorkshopBlue,
+                        textColor = CleanRecColors.BgDark,
+                        fontSize = 13.sp,
+                        paddingH = 16.dp,
+                        paddingV = 8.dp,
+                        onClick = onSave
+                    )
+                }
 
                 Box(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .height(previewHeight)
                         .clip(CleanRecShapes.Card)
-                        .background(CleanRecColors.BgDark),
+                        .background(CleanRecColors.SurfaceDark),
                     contentAlignment = Alignment.Center
                 ) {
                     if (preview != null) {
@@ -333,67 +399,111 @@ private fun CoverFramePickerDialog(
                     } else {
                         Text(
                             text = stringRes(strings, "ws_working", "Processing..."),
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = CleanRecColors.TextSecondary
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CleanRecShapes.Card)
+                        .background(CleanRecColors.SurfaceDark)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = formatTimeMs(sliderMs.toLong()),
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = WorkshopBlue
-                    )
-                    Text(
-                        text = formatTimeMs(durationMs),
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = CleanRecColors.TextSecondary
-                    )
-                }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Frame",
+                                fontSize = 11.sp,
+                                color = CleanRecColors.TextSecondary
+                            )
+                            Text(
+                                text = formatTimeMs(sliderMs.toLong()),
+                                fontSize = 15.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = WorkshopBlue
+                            )
+                        }
 
-                Slider(
-                    value = sliderMs,
-                    onValueChange = {
-                        sliderMs = it
-                        onSeek(it.toLong())
-                    },
-                    valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
-                    colors = SliderDefaults.colors(
-                        thumbColor = WorkshopBlue,
-                        activeTrackColor = WorkshopBlue,
-                        inactiveTrackColor = CleanRecColors.BgDark
-                    )
-                )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "Total",
+                                fontSize = 11.sp,
+                                color = CleanRecColors.TextSecondary
+                            )
+                            Text(
+                                text = formatTimeMs(durationMs),
+                                fontSize = 15.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                color = CleanRecColors.TextPrimary
+                            )
+                        }
+                    }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CleanRecActionButton(
-                        text = stringRes(strings, "trim_cancel", "Cancel"),
-                        bgColor = CleanRecColors.BgDark,
-                        textColor = CleanRecColors.TextSecondary,
-                        fontSize = 12.sp,
-                        paddingV = 11.dp,
-                        modifier = Modifier.weight(1f),
-                        onClick = onDismiss
+                    Slider(
+                        value = sliderMs,
+                        onValueChange = {
+                            sliderMs = it
+                            onSeek(it.toLong())
+                        },
+                        valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = WorkshopBlue,
+                            activeTrackColor = WorkshopBlue,
+                            inactiveTrackColor = CleanRecColors.BgDark
+                        )
                     )
-                    CleanRecActionButton(
-                        text = stringRes(strings, "trim_save", "Save"),
-                        bgColor = WorkshopBlue,
-                        textColor = CleanRecColors.BgDark,
-                        fontSize = 12.sp,
-                        paddingV = 11.dp,
-                        modifier = Modifier.weight(1f),
-                        onClick = onSave
-                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CleanRecActionButton(
+                            text = "-1s",
+                            bgColor = CleanRecColors.BgDark,
+                            textColor = CleanRecColors.TextPrimary,
+                            fontSize = 12.sp,
+                            paddingV = 8.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { stepSeek(-1000L) }
+                        )
+                        CleanRecActionButton(
+                            text = "-0.1s",
+                            bgColor = CleanRecColors.BgDark,
+                            textColor = WorkshopBlue,
+                            fontSize = 12.sp,
+                            paddingV = 8.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { stepSeek(-100L) }
+                        )
+                        CleanRecActionButton(
+                            text = "+0.1s",
+                            bgColor = CleanRecColors.BgDark,
+                            textColor = WorkshopBlue,
+                            fontSize = 12.sp,
+                            paddingV = 8.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { stepSeek(100L) }
+                        )
+                        CleanRecActionButton(
+                            text = "+1s",
+                            bgColor = CleanRecColors.BgDark,
+                            textColor = CleanRecColors.TextPrimary,
+                            fontSize = 12.sp,
+                            paddingV = 8.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { stepSeek(1000L) }
+                        )
+                    }
                 }
             }
         }

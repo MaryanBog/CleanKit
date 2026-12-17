@@ -269,6 +269,10 @@ private fun UnifiedVideoCard(
 ) {
     val isTrimmed = remember(video.name) { video.name.contains("_trim", ignoreCase = true) || video.name.startsWith("Trim_", ignoreCase = true) }
     val isDubbed = remember(video.name) { video.name.startsWith("Dubbed_", ignoreCase = true) }
+    val isMuted = remember(video.name) { video.name.startsWith("Muted_", ignoreCase = true) }
+    val isQuiet = remember(video.name) { video.name.startsWith("Quiet_", ignoreCase = true) }
+    val isMerged = remember(video.name) { video.name.startsWith("Merged_", ignoreCase = true) }
+    val isMirrored = remember(video.name) { video.name.startsWith("Mirrored_", ignoreCase = true) }
     val displayTitle = remember(video.name) { formatUnifiedTitle(video.name) }
     val durationText = remember(video.durationMs) { formatUnifiedDuration(video.durationMs) }
     val sizeText = remember(video.sizeBytes) { formatUnifiedSize(video.sizeBytes) }
@@ -276,6 +280,10 @@ private fun UnifiedVideoCard(
     val badgeLabel = when {
         isTrimmed -> stringRes(strings, "badge_trimmed", "Trimmed")
         isDubbed -> "DUB • MP4"
+        isMuted -> "MUTED • MP4"
+        isQuiet -> "15% • MP4"
+        isMerged -> "MERGED • MP4"
+        isMirrored -> "MIRROR • MP4"
         else -> "MP4"
     }
 
