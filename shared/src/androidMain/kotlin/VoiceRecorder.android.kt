@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,18 +15,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.lockrion.cleanrec.common.VoiceRecordService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 @Composable
 actual fun rememberVoiceRecorder(): VoiceRecorderController {
     val context = LocalContext.current
     var pendingConfig by remember { mutableStateOf<VoiceConfig?>(null) }
+    var features by remember { mutableStateOf(AudioHardwareFeatures()) }
 
-    val features = remember {
-        AudioHardwareFeatures(
-            hasNoiseSuppressor = NoiseSuppressor.isAvailable(),
-            hasAutoGainControl = AutomaticGainControl.isAvailable()
-        )
+    LaunchedEffect(Unit) {
+        features = withContext(Dispatchers.IO) {
+            AudioHardwareFeatures(
+                hasNoiseSuppressor = runCatching { NoiseSuppressor.isAvailable() }.getOrDefault(false),
+                hasAutoGainControl = runCatching { AutomaticGainControl.isAvailable() }.getOrDefault(false)
+            )
+        }
     }
 
     val startServiceWithConfig = remember(context) {

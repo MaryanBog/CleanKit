@@ -21,6 +21,8 @@ fun HelpDialog(
         CleanKitTool.VOICE_RECORDER -> CleanRecColors.AccentSecondary
         CleanKitTool.AUDIO_EXTRACTOR -> Color(0xFF2EE59D)
         CleanKitTool.HIDDEN_SETTINGS -> Color(0xFFFF9F1C)
+        CleanKitTool.TEXT_TO_SPEECH -> TtsCoral
+        CleanKitTool.MEDIA_WORKSHOP -> WorkshopBlue
         else -> CleanRecColors.AccentCyan
     }
 
@@ -140,6 +142,72 @@ fun HelpDialog(
                     )
                 }
 
+                CleanKitTool.TEXT_TO_SPEECH -> {
+                    GuideStepItem(
+                        badge = "TEXT",
+                        badgeColor = TtsCoral,
+                        title = stringRes(strings, "tts_guide_step1_title", "1. Paste your script"),
+                        desc = stringRes(
+                            strings,
+                            "tts_guide_step1_desc",
+                            "Type or paste any text — CleanKit auto-detects Russian, English, or Chinese."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "VIDEO",
+                        badgeColor = CleanRecColors.AccentCyan,
+                        title = stringRes(strings, "tts_guide_step2_title", "2. Fit to video or tune voice"),
+                        desc = stringRes(
+                            strings,
+                            "tts_guide_step2_desc",
+                            "Tap Fit Video to auto-match speech speed to your clip, or tune pitch & speed manually."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "DUB",
+                        badgeColor = Color(0xFF2EE59D),
+                        title = stringRes(strings, "tts_guide_step3_title", "3. Save .WAV or Dub Video"),
+                        desc = stringRes(
+                            strings,
+                            "tts_guide_step3_desc",
+                            "Export .WAV to Music/CleanKit or dub directly onto your video without quality loss."
+                        )
+                    )
+                }
+
+                CleanKitTool.MEDIA_WORKSHOP -> {
+                    GuideStepItem(
+                        badge = "JPG",
+                        badgeColor = WorkshopBlue,
+                        title = stringRes(strings, "ws_guide_step1_title", "1. Grab video cover"),
+                        desc = stringRes(
+                            strings,
+                            "ws_guide_step1_desc",
+                            "Extract a full-resolution .jpg cover frame from any video clip."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "FAST",
+                        badgeColor = Color(0xFF2EE59D),
+                        title = stringRes(strings, "ws_guide_step2_title", "2. Mute or speed up 1.5x"),
+                        desc = stringRes(
+                            strings,
+                            "ws_guide_step2_desc",
+                            "Remove audio or speed up video in a split second without losing quality."
+                        )
+                    )
+                    GuideStepItem(
+                        badge = "EXIF",
+                        badgeColor = Color(0xFFFF9F1C),
+                        title = stringRes(strings, "ws_guide_step3_title", "3. Strip photo GPS & EXIF"),
+                        desc = stringRes(
+                            strings,
+                            "ws_guide_step3_desc",
+                            "Clean hidden location and device tags from photos before posting online."
+                        )
+                    )
+                }
+
                 else -> {
                     GuideStepItem(
                         badge = "REC",
@@ -167,7 +235,6 @@ fun HelpDialog(
                         title = stringRes(strings, "guide_step3_title", "3. Trim & Share"),
                         desc = stringRes(
                             strings,
-                            "guide_step3_desc",
                             "Open Recordings, tap Trim, set start and end points, and save a clean clip."
                         )
                     )

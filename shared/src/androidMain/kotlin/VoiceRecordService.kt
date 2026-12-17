@@ -75,7 +75,7 @@ class VoiceRecordService : Service() {
     }
 
     private fun startVoiceCapture(useNs: Boolean, useAgc: Boolean) {
-        val fileName = "CleanKit_Voice_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.m4a"
+        val fileName = "Voice_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.m4a"
         var fallbackFile: File? = null
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

@@ -11,7 +11,7 @@ data class RecordedAudio(
 
 interface VoiceRepository {
     val playingId: StateFlow<String?>
-    suspend fun getRecordedAudios(prefix: String = "CleanKit_Voice_"): List<RecordedAudio>
+    suspend fun getRecordedAudios(prefix: String = "Voice_"): List<RecordedAudio>
     fun togglePlay(audio: RecordedAudio)
     fun stopPlayback()
     fun shareAudio(audio: RecordedAudio)

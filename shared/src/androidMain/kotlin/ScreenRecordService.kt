@@ -111,7 +111,7 @@ class ScreenRecordService : Service() {
         val targetHeight = minOf(metrics.heightPixels, maxHeight).let { it - (it % 2) }
         val targetWidth = (targetHeight * aspectRatio).toInt().let { it - (it % 2) }
 
-        val fileName = "CleanRec_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
+        val fileName = "Screen_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
         val contentValues = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")

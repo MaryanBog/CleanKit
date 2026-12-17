@@ -27,7 +27,7 @@ object AndroidVideoTrimmer {
 
         val sourceUri = Uri.parse(video.id)
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outName = "CleanRec_${timestamp}_trim.mp4"
+        val outName = "Trim_${timestamp}.mp4"
 
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, outName)

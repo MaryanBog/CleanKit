@@ -48,7 +48,7 @@ actual fun rememberHiddenSettingsController(): HiddenSettingsController {
                 titleKey = "hs_radio_title",
                 titleFallback = "Network & Radio Info",
                 descKey = "hs_radio_desc",
-                descFallback = "Force LTE/5G only mode, check signal dBm & cell stats",
+                descFallback = "Force LTE/5G only mode & signal dBm (use system Back gesture to exit)",
                 candidates = listOf(
                     {
                         Intent().setComponent(
@@ -92,7 +92,8 @@ actual fun rememberHiddenSettingsController(): HiddenSettingsController {
                 descKey = "hs_dev_desc",
                 descFallback = "Direct shortcut to USB debugging, animations & GPU tools",
                 candidates = listOf(
-                    { Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
+                    { Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) },
+                    { Intent(Settings.ACTION_DEVICE_INFO_SETTINGS) }
                 )
             ),
             NativeIntentSpec(
@@ -129,9 +130,28 @@ actual fun rememberHiddenSettingsController(): HiddenSettingsController {
             override val items: List<HiddenScreenItem> = uiItems
 
             override fun openScreen(id: String): Boolean {
-                val intent = resolvedMap[id] ?: return false
+                val baseIntent = if (id == "dev_options") {
+                    val isDevEnabled = try {
+                        Settings.Global.getInt(
+                            context.contentResolver,
+                            Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+                            0
+                        ) == 1
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (isDevEnabled) {
+                        resolvedMap["dev_options"]
+                    } else {
+                        findWorkingIntent(context, listOf({ Intent(Settings.ACTION_DEVICE_INFO_SETTINGS) }))
+                            ?: resolvedMap["dev_options"]
+                    }
+                } else {
+                    resolvedMap[id]
+                } ?: return false
+
                 return try {
-                    val launchIntent = Intent(intent).apply {
+                    val launchIntent = Intent(baseIntent).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(launchIntent)

@@ -4,9 +4,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +27,9 @@ enum class CleanKitTool {
     SCREEN_RECORDER,
     VOICE_RECORDER,
     AUDIO_EXTRACTOR,
-    HIDDEN_SETTINGS
+    HIDDEN_SETTINGS,
+    TEXT_TO_SPEECH,
+    MEDIA_WORKSHOP
 }
 
 private data class ToolCardItem(
@@ -75,6 +79,22 @@ fun ToolHubScreen(
             description = stringRes(strings, "hub_hidden_desc", "Notification history, network & battery info"),
             buttonText = openLabel,
             accentColor = Color(0xFFFF9F1C)
+        ),
+        ToolCardItem(
+            id = CleanKitTool.TEXT_TO_SPEECH,
+            badge = "TTS • OFFLINE",
+            title = stringRes(strings, "hub_tts_title", "Offline Voiceover"),
+            description = stringRes(strings, "hub_tts_desc", "Turn text scripts into narrator audio files offline"),
+            buttonText = openLabel,
+            accentColor = TtsCoral
+        ),
+        ToolCardItem(
+            id = CleanKitTool.MEDIA_WORKSHOP,
+            badge = "MEDIA • TOOLS",
+            title = stringRes(strings, "hub_ws_title", "Media Workshop"),
+            description = stringRes(strings, "hub_ws_desc", "Cover frame, mute video, 1.5x speed & strip photo EXIF"),
+            buttonText = openLabel,
+            accentColor = WorkshopBlue
         )
     )
 
@@ -117,7 +137,7 @@ fun ToolHubScreen(
                     contentPadding = PaddingValues(horizontal = CleanRecDimens.ScreenPaddingH),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
                 ) {
-                    items(tools) { item ->
+                    items(tools, key = { it.id.name }) { item ->
                         ToolTableCard(
                             item = item,
                             modifier = Modifier
@@ -129,52 +149,54 @@ fun ToolHubScreen(
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CleanRecDimens.ScreenPaddingH, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = CleanRecDimens.ScreenPaddingH,
+                    end = CleanRecDimens.ScreenPaddingH,
+                    top = 8.dp,
+                    bottom = 20.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "CLEANKIT",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 4.sp,
-                    color = CleanRecColors.TextPrimary
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = stringRes(strings, "hub_subtitle", "SELECT A NATIVE TOOL").uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    color = CleanRecColors.TextSecondary,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                tools.chunked(2).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                item(span = { GridItemSpan(2) }) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        rowItems.forEach { item ->
-                            ToolTableCard(
-                                item = item,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(215.dp),
-                                onClick = { onSelectTool(item.id) }
-                            )
-                        }
+                        Text(
+                            text = "CLEANKIT",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 4.sp,
+                            color = CleanRecColors.TextPrimary
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = stringRes(strings, "hub_subtitle", "SELECT A NATIVE TOOL").uppercase(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                            color = CleanRecColors.TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
+                items(tools, key = { it.id.name }) { item ->
+                    ToolTableCard(
+                        item = item,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp),
+                        onClick = { onSelectTool(item.id) }
+                    )
                 }
             }
         }

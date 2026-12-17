@@ -31,14 +31,14 @@ fun AudioExtractorScreen(
     val extractor = rememberAudioExtractor(
         onSuccess = {
             scope.launch {
-                audios = repository.getRecordedAudios("CleanKit_Extract_")
+                audios = repository.getRecordedAudios("Audio_")
             }
         }
     )
     val status by extractor.status.collectAsState()
 
     LaunchedEffect(Unit) {
-        audios = repository.getRecordedAudios("CleanKit_Extract_")
+        audios = repository.getRecordedAudios("Audio_")
     }
 
     Column(
@@ -176,7 +176,7 @@ private fun ExtractedItemCard(
             val (year, month, day, hour, min) = match.destructured
             "$day.$month.$year • $hour:$min"
         } else {
-            audio.name.removeSuffix(".m4a").removePrefix("CleanKit_Extract_")
+            audio.name.removeSuffix(".m4a").removePrefix("Audio_")
         }
     }
 

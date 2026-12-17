@@ -98,7 +98,7 @@ private suspend fun extractAudioTrack(
         extractor.selectTrack(audioTrackIndex)
 
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outName = "CleanKit_Extract_$timestamp.m4a"
+        val outName = "Audio_$timestamp.m4a"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {

@@ -72,7 +72,7 @@ actual fun rememberVoiceRepository(): VoiceRepository {
                         result.add(
                             RecordedAudio(
                                 id = contentUri.toString(),
-                                name = cursor.getString(nameCol) ?: "CleanKit_Voice.m4a",
+                                name = cursor.getString(nameCol) ?: "Voice.m4a",
                                 durationMs = cursor.getLong(durCol),
                                 sizeBytes = cursor.getLong(sizeCol),
                                 dateAddedSec = cursor.getLong(dateCol)

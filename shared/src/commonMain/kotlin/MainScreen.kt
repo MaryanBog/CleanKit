@@ -12,11 +12,6 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun MainScreen() {
-    val screenRecorder = rememberScreenRecorder()
-    val voiceRecorder = rememberVoiceRecorder()
-    val videoRepository = rememberVideoRepository()
-    val voiceRepository = rememberVoiceRepository()
-
     val initialLang = defaultSystemLanguage()
     var currentLang by rememberSaveable { mutableStateOf(initialLang) }
     val strings = rememberAppStrings(selectedLang = currentLang)
@@ -28,11 +23,15 @@ fun MainScreen() {
 
     var screenTab by rememberSaveable { mutableStateOf(0) }
     var voiceTab by rememberSaveable { mutableStateOf(0) }
+    var ttsTab by rememberSaveable { mutableStateOf(0) }
+    var wsTab by rememberSaveable { mutableStateOf(0) }
 
     val (showScreenOnboarding, completeScreenOnboarding) = rememberShouldShowOnboarding("onboarding_done")
     val (showVoiceOnboarding, completeVoiceOnboarding) = rememberShouldShowOnboarding("onboarding_voice_done")
     val (showExtractOnboarding, completeExtractOnboarding) = rememberShouldShowOnboarding("onboarding_extract_done")
     val (showHiddenOnboarding, completeHiddenOnboarding) = rememberShouldShowOnboarding("onboarding_hidden_done")
+    val (showTtsOnboarding, completeTtsOnboarding) = rememberShouldShowOnboarding("onboarding_tts_done")
+    val (showWsOnboarding, completeWsOnboarding) = rememberShouldShowOnboarding("onboarding_ws_done")
     var showHelpManually by rememberSaveable { mutableStateOf(false) }
 
     val autoOnboarding = when (activeTool) {
@@ -40,6 +39,8 @@ fun MainScreen() {
         CleanKitTool.VOICE_RECORDER -> showVoiceOnboarding
         CleanKitTool.AUDIO_EXTRACTOR -> showExtractOnboarding
         CleanKitTool.HIDDEN_SETTINGS -> showHiddenOnboarding
+        CleanKitTool.TEXT_TO_SPEECH -> showTtsOnboarding
+        CleanKitTool.MEDIA_WORKSHOP -> showWsOnboarding
         CleanKitTool.HUB -> false
     }
 
@@ -48,18 +49,12 @@ fun MainScreen() {
             tool = activeTool,
             strings = strings,
             onDismiss = {
-                if (activeTool == CleanKitTool.SCREEN_RECORDER && showScreenOnboarding) {
-                    completeScreenOnboarding()
-                }
-                if (activeTool == CleanKitTool.VOICE_RECORDER && showVoiceOnboarding) {
-                    completeVoiceOnboarding()
-                }
-                if (activeTool == CleanKitTool.AUDIO_EXTRACTOR && showExtractOnboarding) {
-                    completeExtractOnboarding()
-                }
-                if (activeTool == CleanKitTool.HIDDEN_SETTINGS && showHiddenOnboarding) {
-                    completeHiddenOnboarding()
-                }
+                if (activeTool == CleanKitTool.SCREEN_RECORDER && showScreenOnboarding) completeScreenOnboarding()
+                if (activeTool == CleanKitTool.VOICE_RECORDER && showVoiceOnboarding) completeVoiceOnboarding()
+                if (activeTool == CleanKitTool.AUDIO_EXTRACTOR && showExtractOnboarding) completeExtractOnboarding()
+                if (activeTool == CleanKitTool.HIDDEN_SETTINGS && showHiddenOnboarding) completeHiddenOnboarding()
+                if (activeTool == CleanKitTool.TEXT_TO_SPEECH && showTtsOnboarding) completeTtsOnboarding()
+                if (activeTool == CleanKitTool.MEDIA_WORKSHOP && showWsOnboarding) completeWsOnboarding()
                 showHelpManually = false
             }
         )
@@ -95,7 +90,6 @@ fun MainScreen() {
                             paddingH = 12.dp,
                             paddingV = 6.dp,
                             onClick = {
-                                voiceRepository.stopPlayback()
                                 showHelpManually = false
                                 activeToolName = CleanKitTool.HUB.name
                             }
@@ -143,23 +137,20 @@ fun MainScreen() {
                     }
 
                     CleanKitTool.SCREEN_RECORDER -> {
+                        val screenRecorder = rememberScreenRecorder()
+                        val videoRepository = rememberVideoRepository()
+
                         Box(modifier = Modifier.weight(1f)) {
                             if (screenTab == 0) {
-                                RecorderScreen(
-                                    recorder = screenRecorder,
-                                    strings = strings
-                                )
+                                RecorderScreen(recorder = screenRecorder, strings = strings)
                             } else {
-                                GalleryScreen(
-                                    repository = videoRepository,
-                                    strings = strings
-                                )
+                                GalleryScreen(repository = videoRepository, strings = strings)
                             }
                         }
 
                         BottomTabBar(
                             leftTitle = stringRes(strings, "tab_record", "Record"),
-                            rightTitle = stringRes(strings, "voice_tab_gallery", "My Audio"),
+                            rightTitle = stringRes(strings, "tab_gallery", "Recordings"),
                             selectedIndex = screenTab,
                             accentColor = CleanRecColors.AccentCyan,
                             activeTextColor = CleanRecColors.BgDark,
@@ -168,17 +159,14 @@ fun MainScreen() {
                     }
 
                     CleanKitTool.VOICE_RECORDER -> {
+                        val voiceRecorder = rememberVoiceRecorder()
+                        val voiceRepository = rememberVoiceRepository()
+
                         Box(modifier = Modifier.weight(1f)) {
                             if (voiceTab == 0) {
-                                VoiceRecorderScreen(
-                                    recorder = voiceRecorder,
-                                    strings = strings
-                                )
+                                VoiceRecorderScreen(recorder = voiceRecorder, strings = strings)
                             } else {
-                                VoiceGalleryScreen(
-                                    repository = voiceRepository,
-                                    strings = strings
-                                )
+                                VoiceGalleryScreen(repository = voiceRepository, strings = strings)
                             }
                         }
 
@@ -196,11 +184,9 @@ fun MainScreen() {
                     }
 
                     CleanKitTool.AUDIO_EXTRACTOR -> {
+                        val voiceRepository = rememberVoiceRepository()
                         Box(modifier = Modifier.weight(1f)) {
-                            AudioExtractorScreen(
-                                repository = voiceRepository,
-                                strings = strings
-                            )
+                            AudioExtractorScreen(repository = voiceRepository, strings = strings)
                         }
                     }
 
@@ -208,6 +194,53 @@ fun MainScreen() {
                         Box(modifier = Modifier.weight(1f)) {
                             HiddenSettingsScreen(strings = strings)
                         }
+                    }
+
+                    CleanKitTool.TEXT_TO_SPEECH -> {
+                        val voiceRepository = rememberVoiceRepository()
+                        val videoRepository = rememberVideoRepository()
+                        Box(modifier = Modifier.weight(1f)) {
+                            TextToSpeechScreen(
+                                repository = voiceRepository,
+                                videoRepository = videoRepository,
+                                selectedTab = ttsTab,
+                                strings = strings,
+                                onSwitchToFiles = { ttsTab = 1 }
+                            )
+                        }
+
+                        BottomTabBar(
+                            leftTitle = stringRes(strings, "ws_tab_tools", "Tools"),
+                            rightTitle = stringRes(strings, "ws_tab_files", "Created Files"),
+                            selectedIndex = ttsTab,
+                            accentColor = TtsCoral,
+                            activeTextColor = CleanRecColors.BgDark,
+                            onSelect = { idx ->
+                                if (idx == 0) voiceRepository.stopPlayback()
+                                ttsTab = idx
+                            }
+                        )
+                    }
+
+                    CleanKitTool.MEDIA_WORKSHOP -> {
+                        val workshop = rememberMediaWorkshop()
+                        Box(modifier = Modifier.weight(1f)) {
+                            MediaWorkshopScreen(
+                                workshop = workshop,
+                                selectedTab = wsTab,
+                                strings = strings,
+                                onSwitchToGallery = { wsTab = 1 }
+                            )
+                        }
+
+                        BottomTabBar(
+                            leftTitle = stringRes(strings, "ws_tab_tools", "Tools"),
+                            rightTitle = stringRes(strings, "ws_tab_files", "Created Files"),
+                            selectedIndex = wsTab,
+                            accentColor = WorkshopBlue,
+                            activeTextColor = CleanRecColors.BgDark,
+                            onSelect = { wsTab = it }
+                        )
                     }
                 }
             }

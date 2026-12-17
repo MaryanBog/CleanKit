@@ -42,3 +42,19 @@ Why CleanKit?
 • No internet permission — your files never leave your phone.
 • Ultra-lightweight (~6 MB) — built purely on native Android media APIs.
 • Instant language switcher (English, Русский, 中文).
+
+## Roadmap (v2.1+ — 6-Card Table)
+
+5. **Text Studio (`Offline TTS & Teleprompter`)**
+   * **Offline Voiceover (`TTS`):** Paste any script and synthesize clean narrator audio directly to `.wav` without internet (`TextToSpeech.synthesizeToFile`) with language (`RU / EN / ZH`), speed (`0.7x–1.5x`), and pitch controls.
+   * **Floating Teleprompter:** Semi-transparent scrolling script overlay on top of the camera app for smooth talking-head videos without losing eye contact.
+
+6. **Media Workshop (`Frame • Mute • Speed • Compress • EXIF`)**
+   * **Cover Frame Grabber:** Extract crisp, full-resolution `.jpg` frames from any video timestamp (`MediaMetadataRetriever`) for TikTok, Reels, and Shorts thumbnails.
+   * **Zero-Loss Video Muter:** Strip audio tracks from videos in a split second without re-encoding (`MediaExtractor` + `MediaMuxer`).
+   * **Speed Ramp (`0.5x – 2.0x`):** Speed up or slow down videos without quality loss by remuxing timestamps.
+   * **Video Compressor:** Shrink heavy 4K/1080p clips into lightweight `720p`/`1080p` files via native `MediaCodec`.
+   * **Photo EXIF Cleaner:** Strip hidden GPS location, camera model, and timestamps from images before sharing.
+
+7. **Hidden Settings Smart Upgrade**
+   * Automatically route users to **About Phone / Software Info** when Developer Options are not yet enabled on the device.
