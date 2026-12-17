@@ -82,7 +82,7 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
         if (uris.size >= 2) {
             scope.launch {
                 statusFlow.value = WorkshopStatus.PROCESSING
-                val (resStatus, fileName) = mergeVideosZeroLoss(context, uris)
+                val (resStatus, fileName) = mergeVideosContinuous(context, uris)
                 lastNameFlow.value = fileName
                 statusFlow.value = resStatus
                 if (resStatus == WorkshopStatus.SUCCESS) onFileCreated()
