@@ -1,4 +1,4 @@
-# CleanKit — Native Android Utilities Hub (KMP + Compose Multiplatform)
+# CleanKit v2.2.1 — Native Android Utilities Hub (KMP + Compose Multiplatform)
 
 **CleanKit** is an ultra-lightweight (~1.8 MB), 100% offline hub of six native Android utilities — built with zero ads, zero subscriptions, no watermarks, and no data collection. Powered by Kotlin Multiplatform and Compose Multiplatform using pure Android native APIs.
 
@@ -9,7 +9,7 @@
 3. **Audio Extractor, Muter & Dimmer (`M4A / MP4 • ZERO LOSS`)** — Instant `.m4a` audio track extraction, 1-tap removal of ambient/street audio (`Muted_...mp4`), or lowering video audio to 15% (`Quiet_...mp4`) without video re-encoding.
 4. **Hidden Settings (`OS • INTENTS`)** — Direct shortcuts to Notification History, Network & Radio Info (4G/5G & dBm), Battery Optimization, App Usage Access, Device Status, and Developer Options (with automatic fallback to About Phone when Developer Options are not yet enabled).
 5. **Offline Voiceover (`TTS • OFFLINE`)** — Auto-detects script language (`EN / RU / ZH`), synthesizes clean narrator audio (`.wav`), or **automatically matches speech speed to any video clip and dubs it (`.mp4`) in 1 tap** without video re-encoding.
-6. **Cover, Video & Photo Kit (`MEDIA • TOOLS`)** — Full-screen frame-accurate video cover grabber (`-1s / -0.1s / +0.1s / +1s`), Zero-Loss multi-clip video merger (`Merged_...mp4`), horizontal video mirror (`Mirrored_...mp4`), photo EXIF/GPS privacy cleaner, and lightweight JPEG photo compressor (`Pictures/CleanKit`).
+6. **Cover, Video & Photo Kit (`MEDIA • TOOLS`)** — Full-screen frame-accurate video cover grabber (`-1s / -0.1s / +0.1s / +1s`), Seamless multi-clip video Zero-Loss multi-clip video merger (`Merged_...mp4`) audio stream merger (`Merged_...mp4`), horizontal video mirror (`Mirrored_...mp4`), photo EXIF/GPS privacy cleaner, and lightweight JPEG photo compressor (`Pictures/CleanKit`).
 
 ### Additional Highlights
 * **Unified Media Gallery:** Browse, filter (`All / Video / Audio / Photo`), play, trim, dub, preview, and share all created files directly inside any tool's **Created Files** tab.
