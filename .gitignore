@@ -11,7 +11,6 @@ iosApp/iosApp.xcworkspace/*
 iosApp/iosApp.xcodeproj/*
 !iosApp/iosApp.xcodeproj/project.pbxproj
 
-cat >> .gitignore << 'EOF'
 
 # Signing keys
 *.jks
@@ -23,4 +22,10 @@ cat >> .gitignore << 'EOF'
 
 # Kotlin cache
 .kotlin/
-EOF
+
+# Generated release files
+/release/
+
+# Prepared screenshots
+/screenshots_ready/
+
