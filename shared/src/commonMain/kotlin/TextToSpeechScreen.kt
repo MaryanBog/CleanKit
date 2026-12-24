@@ -1,5 +1,8 @@
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,17 +43,14 @@ fun TextToSpeechScreen(
     val isReady by tts.isReady.collectAsState()
     val isSpeaking by tts.isSpeaking.collectAsState()
     val saveState by tts.saveState.collectAsState()
-    val voiceCount by tts.availableVoiceCount.collectAsState()
     val targetVideoUri by tts.targetVideoUri.collectAsState()
     val targetVideoName by tts.targetVideoName.collectAsState()
     val targetVideoDurationMs by tts.targetVideoDurationMs.collectAsState()
     val playingId by repository.playingId.collectAsState()
 
     var scriptText by rememberSaveable { mutableStateOf("") }
-    var voiceIndex by rememberSaveable { mutableStateOf(0) }
-    var showTtsDialog by remember { mutableStateOf(false) }
     var speed by rememberSaveable { mutableStateOf(1.1f) }
-    var pitch by rememberSaveable { mutableStateOf(1.0f) }
+    var pauseMs by rememberSaveable { mutableStateOf(0) }
 
     var savedAudios by remember { mutableStateOf<List<RecordedAudio>>(emptyList()) }
     var dubbedVideos by remember { mutableStateOf<List<RecordedVideo>>(emptyList()) }
@@ -87,6 +87,8 @@ fun TextToSpeechScreen(
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
+        DarkHexagonBackground(Modifier.matchParentSize())
     if (selectedTab == 0) {
         LazyColumn(
             modifier = Modifier
@@ -103,6 +105,14 @@ fun TextToSpeechScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Box(
+                        modifier = Modifier.size(76.dp).clip(CleanRecShapes.Card)
+                            .background(TtsCoral.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CleanToolIcon(CleanKitTool.TEXT_TO_SPEECH, TtsCoral, Modifier.size(44.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringRes(strings, "hub_tts_title", "Offline Voiceover"),
                         fontSize = 22.sp,
@@ -183,22 +193,7 @@ fun TextToSpeechScreen(
                                 }
                             }
 
-                            val currentNum = if (voiceCount > 0) (voiceIndex % voiceCount) + 1 else 0
-                            CleanRecActionButton(
-                                text = "${stringRes(strings, "tts_voice_label", "Voice")} $currentNum/${if (voiceCount > 0) voiceCount else 1}",
-                                bgColor = TtsCoral.copy(alpha = 0.18f),
-                                textColor = TtsCoral,
-                                fontSize = 11.sp,
-                                paddingH = 8.dp,
-                                paddingV = 6.dp,
-                                onClick = {
-                                    if (voiceCount > 0) {
-                                        voiceIndex = (voiceIndex + 1) % voiceCount
-                                    } else {
-                                        showTtsDialog = true
-                                    }
-                                }
-                            )
+
                         }
 
                         if (targetVideoUri != null) {
@@ -261,7 +256,8 @@ fun TextToSpeechScreen(
                             shape = CleanRecShapes.Button
                         )
 
-                        Column {
+                        Column(Modifier.fillMaxWidth().clip(CleanRecShapes.Card)
+                            .background(TtsCoral.copy(alpha = 0.08f)).padding(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -292,35 +288,12 @@ fun TextToSpeechScreen(
                         }
 
                         Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringRes(strings, "tts_pitch", "Voice Pitch"),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = CleanRecColors.TextPrimary
-                                )
-                                Text(
-                                    text = "${((pitch * 10).toInt() / 10.0)}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TtsCoral
-                                )
-                            }
-                            Slider(
-                                value = pitch,
-                                onValueChange = { pitch = it },
-                                valueRange = 0.7f..1.3f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = TtsCoral,
-                                    activeTrackColor = TtsCoral,
-                                    inactiveTrackColor = CleanRecColors.BgDark
-                                )
-                            )
+                            Text("${stringRes(strings, "tts_sentence_pause", "Sentence pause")}: $pauseMs ms", color = CleanRecColors.TextPrimary, fontSize = 12.sp)
+                            Slider(value = pauseMs.toFloat(), onValueChange = { pauseMs = (it / 100).toInt() * 100 },
+                                valueRange = 0f..1000f, steps = 9,
+                                enabled = !isSpeaking && saveState != TtsSaveState.SAVING,
+                                colors = SliderDefaults.colors(thumbColor = TtsCoral, activeTrackColor = TtsCoral))
                         }
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -339,8 +312,8 @@ fun TextToSpeechScreen(
                                 onClick = {
                                     if (isSpeaking) {
                                         tts.stopSpeaking()
-                                    } else {
-                                        tts.speakPreview(TtsConfig(scriptText, pitch, speed, voiceIndex))
+                                    } else if (isReady && scriptText.isNotBlank() && saveState != TtsSaveState.SAVING) {
+                                        tts.speakPreview(TtsConfig(scriptText, speed, pauseMs))
                                     }
                                 }
                             )
@@ -352,17 +325,16 @@ fun TextToSpeechScreen(
                             }
                             val saveBtnColor = if (targetVideoUri != null) CleanRecColors.AccentCyan else TtsCoral
 
-                            CleanRecActionButton(
-                                text = saveBtnLabel,
-                                bgColor = if (isReady && scriptText.isNotBlank()) saveBtnColor else CleanRecColors.SurfaceElevated,
-                                textColor = CleanRecColors.BgDark,
-                                fontSize = 12.sp,
-                                paddingV = 12.dp,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    if (isReady && scriptText.isNotBlank() && saveState != TtsSaveState.SAVING) {
+                            val canSave = isReady && scriptText.isNotBlank() && saveState != TtsSaveState.SAVING
+                            Box(
+                                modifier = Modifier.weight(1f).clip(CleanRecShapes.Button)
+                                    .background(Brush.verticalGradient(listOf(
+                                        if (canSave) saveBtnColor else CleanRecColors.SurfaceElevated,
+                                        if (canSave) saveBtnColor.copy(alpha = 0.72f) else CleanRecColors.SurfaceElevated
+                                    )))
+                                    .clickable(enabled = canSave) {
                                         tts.synthesizeToFile(
-                                            config = TtsConfig(scriptText, pitch, speed, voiceIndex),
+                                            config = TtsConfig(scriptText, speed, pauseMs),
                                             onSaved = {
                                                 scope.launch {
                                                     reloadFiles()
@@ -370,41 +342,24 @@ fun TextToSpeechScreen(
                                                 }
                                             }
                                         )
+                                    }.padding(horizontal = 8.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (saveState == TtsSaveState.SAVING) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), color = TtsCoral, strokeWidth = 2.dp)
                                     }
+                                    Text(saveBtnLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                        color = if (canSave) CleanRecColors.BgDark else CleanRecColors.TextSecondary,
+                                        textAlign = TextAlign.Center)
                                 }
-                            )
+                            }
                         }
 
-                        if (saveState == TtsSaveState.MISSING_VOICE_DATA) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = stringRes(
-                                        strings,
-                                        "tts_missing_voice",
-                                        "Offline voice pack for this language is not downloaded on device"
-                                    ),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = CleanRecColors.AccentRed,
-                                    textAlign = TextAlign.Center
-                                )
-                                CleanRecActionButton(
-                                    text = stringRes(strings, "tts_install_voice", "DOWNLOAD VOICE PACK"),
-                                    bgColor = TtsCoral.copy(alpha = 0.2f),
-                                    textColor = TtsCoral,
-                                    fontSize = 11.sp,
-                                    paddingH = 14.dp,
-                                    paddingV = 8.dp,
-                                    onClick = { tts.openTtsSettings() }
-                                )
-                            }
-                        } else if (!isReady || saveState == TtsSaveState.ERROR) {
+                        if (!isReady || saveState == TtsSaveState.ERROR) {
                             val statusText = if (!isReady) {
-                                stringRes(strings, "tts_not_ready", "System TTS engine is initializing...")
+                                stringRes(strings, "tts_not_ready", "Offline voice engine unavailable")
                             } else {
                                 stringRes(strings, "tts_saved_err", "Failed to synthesize audio file")
                             }
@@ -433,34 +388,5 @@ fun TextToSpeechScreen(
             refreshTrigger = saveState
         )
     }
-    if (showTtsDialog) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = { showTtsDialog = false }) {
-            androidx.compose.material.Card(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                backgroundColor = androidx.compose.ui.graphics.Color(0xFF2A2A2A)
-            ) {
-                androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.padding(16.dp)) {
-                    androidx.compose.material.Text(
-                        text = "No voices installed",
-                        color = TtsCoral,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                    androidx.compose.material.Text(
-                        text = "Please install Google Text-to-Speech voices in your Android settings.",
-                        color = TtsCoral,
-                        modifier = androidx.compose.ui.Modifier.padding(vertical = 8.dp)
-                    )
-                    CleanRecActionButton(
-                        text = "Open Settings",
-                        bgColor = TtsCoral,
-                        textColor = androidx.compose.ui.graphics.Color.White,
-                        onClick = {
-                            showTtsDialog = false
-                            tts.openTtsSettings()
-                        }
-                    )
-                }
-            }
-        }
     }
 }

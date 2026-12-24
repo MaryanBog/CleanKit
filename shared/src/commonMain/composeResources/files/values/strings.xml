@@ -1,4 +1,21 @@
 <resources>
+    <string name="ws_photo_rotate_90">Rotate 90°</string>
+    <string name="ws_photo_rotate_180">Rotate 180°</string>
+    <string name="ws_photo_rotate_270">Rotate 270°</string>
+    <string name="ws_photo_flip_h">Flip horizontally</string>
+    <string name="ws_photo_flip_v">Flip vertically</string>
+    <string name="ws_photo_crop_square">Center crop 1:1</string>
+    <string name="ws_photo_crop_43">Center crop 4:3</string>
+    <string name="ws_photo_crop_169">Center crop 16:9</string>
+    <string name="ws_photo_crop_916">Center crop 9:16</string>
+    <string name="ws_photo_resize_1080">Resize to 1080 px</string>
+    <string name="ws_photo_resize_2160">Resize to 2160 px</string>
+    <string name="ws_photo_jpeg">Convert to JPEG</string>
+    <string name="ws_photo_png">Convert to PNG</string>
+    <string name="ws_photo_webp">Convert to WebP</string>
+    <string name="ws_photo_quality_50">JPEG quality 50%</string>
+    <string name="ws_photo_quality_90">JPEG quality 90%</string>
+    <string name="ws_photo_new_desc">Save a new image; original stays unchanged</string>
     <string name="app_name">CleanKit</string>
     <string name="status_ready">Ready to capture screen</string>
     <string name="status_recording">Recording • Movies/CleanRec</string>
@@ -18,6 +35,7 @@
     <string name="action_share">Share</string>
     <string name="action_delete">Delete</string>
     <string name="badge_trimmed">Trimmed</string>
+    <string name="audio_trim_error">Audio operation failed</string>
     <string name="trim_title">Trim video</string>
     <string name="trim_cancel">Cancel</string>
     <string name="trim_save">Save</string>
@@ -30,7 +48,7 @@
     <string name="lang_label">EN</string>
     <string name="guide_title">How it works</string>
     <string name="guide_step1_title">1. Start recording</string>
-    <string name="guide_step1_desc">Tap START and allow capture. You have 5 seconds to open your game or app.</string>
+    <string name="guide_step1_desc">Tap START and allow capture. Recording starts after the selected delay.</string>
     <string name="guide_step2_title">2. Stop recording</string>
     <string name="guide_step2_desc">Pull down the notification shade and tap Stop, or return to CleanKit.</string>
     <string name="guide_step3_title">3. Trim &amp; Share</string>
@@ -56,7 +74,7 @@
     <string name="voice_guide_step2_title">2. Record with screen off</string>
     <string name="voice_guide_step2_desc">Tap record and lock your phone — recording continues safely in the background.</string>
     <string name="voice_guide_step3_title">3. Stop     <string name="action_pause">Pause</string>
-    <string name="extract_subtitle">Extract clean .m4a audio or remove street noise from video without quality loss</string>
+    <string name="extract_subtitle">Extract audio from video into .m4a</string>
     <string name="extract_working">EXTRACTING...</string>
     <string name="extract_btn_pick">EXTRACT AUDIO (.M4A)</string>
     <string name="extract_done">Saved to Music/CleanKit (.m4a)</string>
@@ -67,29 +85,25 @@
     <string name="extract_guide_step1_desc">Tap SELECT VIDEO FILE and pick any screen recording or video clip.</string>
     <string name="extract_guide_step2_title">2. Zero-loss extraction</string>
     <string name="extract_guide_step2_desc">The original audio stream is copied directly into .m4a without re-encoding.</string>
-    <string name="extract_guide_step3_title">3. Listen     <string name="hs_subtitle">Direct shortcuts to built-in Android system screens</string>
-    <string name="hs_restricted">Blocked by device firmware on this phone</string>
-    <string name="hs_notif_title">Notification History</string>
-    <string name="hs_notif_desc">View dismissed     <string name="action_listen">Listen</string>
+    <string name="extract_guide_step3_title">3. Listen</string>
+    <string name="action_listen">Listen</string>
     <string name="voice_tab_gallery">My Audio</string>
     <string name="hub_tts_title">Offline Voiceover</string>
     <string name="hub_tts_desc">Turn text scripts into narrator audio files offline</string>
     <string name="tts_subtitle">Auto-detects language and creates .wav or dubbed .mp4 offline</string>
+    <string name="tts_sentence_pause">Sentence pause</string>
     <string name="tts_paste">Paste</string>
     <string name="tts_clear">Clear</string>
     <string name="tts_placeholder">Paste or type your video script here...</string>
     <string name="tts_speed">Speech Speed</string>
-    <string name="tts_pitch">Voice Pitch</string>
     <string name="tts_preview">PREVIEW</string>
     <string name="tts_saving">SAVING...</string>
     <string name="tts_save">SAVE .WAV</string>
-    <string name="tts_not_ready">System TTS engine is initializing...</string>
+    <string name="tts_not_ready">Offline voice engine unavailable</string>
     <string name="tts_saved_ok">Saved to Music/CleanKit (.wav)</string>
     <string name="tts_saved_err">Failed to synthesize audio file</string>
-    <string name="tts_missing_voice">Offline voice pack for this language is not downloaded on device</string>
-    <string name="tts_install_voice">DOWNLOAD VOICE PACK</string>
     <string name="tts_guide_step1_title">1. Paste your script</string>
-    <string name="tts_guide_step1_desc">Type or paste any text — CleanKit auto-detects Russian, English, or Chinese.</string>
+    <string name="tts_guide_step1_desc">Type or paste any text — CleanKit auto-detects Russian or English.</string>
     <string name="tts_guide_step2_title">2. Fit to video or tune voice</string>
     <string name="hub_ws_title">Cover & Photo Kit</string>
     <string name="hub_ws_desc">Cover frame, mute video, 1.5x speed     <string name="ws_tab_tools">Tools</string>
@@ -110,7 +124,26 @@
     <string name="extract_quiet_done">Soft-audio video (15%) saved!</string>
     <string name="ws_merge_title">Merge Video Clips</string>
     <string name="ws_merge_desc">Pick 2 or more clips and join them into one .mp4 without quality loss</string>
+    <string name="ws_speed_title">Video speed</string>
+    <string name="ws_speed_desc">Export without sound; original is kept</string>
+    <string name="ws_replace_audio_title">Replace audio</string>
+    <string name="ws_replace_audio_desc">Choose video, then AAC/M4A audio. Original sound is removed; longer audio is cut to video length.</string>
+    <string name="ws_video_compress_title">Compress video</string>
+    <string name="ws_video_compress_desc">Reduce resolution and bitrate; keep original audio</string>
     <string name="ws_mirror_title">Mirror Video</string>
     <string name="ws_mirror_desc">Flip selfie-camera videos horizontally so text reads normally</string>
     <string name="ws_btn_clips">CLIPS</string>
+    <string name="hub_video_title">Video Toolkit</string>
+    <string name="hub_video_desc">Grab covers, merge, mirror and adjust video audio</string>
+    <string name="hub_photo_title">Photo Toolkit</string>
+    <string name="hub_photo_desc">Clean metadata and compress photos</string>
+    <string name="hub_extract_title">Audio Toolkit</string>
+    <string name="hub_extract_desc">Extract audio from video</string>
+    <string name="video_mute_desc">Remove the entire audio track from a video</string>
+    <string name="video_quiet_desc">Reduce the volume of the entire audio track to 15%</string>
+    <string name="rec_fps">Frame rate (FPS)</string>
+    <string name="rec_bitrate">Bitrate (Mbps)</string>
+    <string name="rec_delay">Start delay (sec)</string>
+    <string name="voice_pause">Pause</string>
+    <string name="voice_resume">Resume</string>
 </resources>

@@ -8,7 +8,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 private val StringRegex = Regex("""<string name="([^"]+)">([^<]*)</string>""")
 
-val SUPPORTED_LANGUAGES = listOf("en", "ru", "zh")
+val SUPPORTED_LANGUAGES = listOf("en", "ru")
 
 fun nextLanguage(current: String): String {
     val idx = SUPPORTED_LANGUAGES.indexOfFirst { it.equals(current, ignoreCase = true) }
@@ -23,7 +23,7 @@ fun rememberAppStrings(selectedLang: String): Map<String, String> {
 
     LaunchedEffect(selectedLang) {
         strings = withContext(Dispatchers.IO) {
-            val code = selectedLang.lowercase().substringBefore("-")
+            val code = selectedLang.lowercase().substringBefore("-").takeIf { it in SUPPORTED_LANGUAGES } ?: "en"
             val path = if (code == "en") "files/values/strings.xml" else "files/values-$code/strings.xml"
 
             val xmlBytes = try {

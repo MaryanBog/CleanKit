@@ -53,6 +53,9 @@ actual fun rememberScreenRecorder(): ScreenRecorderController {
                 putExtra(ScreenRecordService.EXTRA_RECORD_MIC, pendingConfig.recordMic)
                 putExtra(ScreenRecordService.EXTRA_RECORD_INTERNAL, pendingConfig.recordInternal)
                 putExtra(ScreenRecordService.EXTRA_QUALITY, pendingConfig.qualityHeight)
+                putExtra(ScreenRecordService.EXTRA_FPS, pendingConfig.frameRate)
+                putExtra(ScreenRecordService.EXTRA_BITRATE, pendingConfig.bitrateMbps)
+                putExtra(ScreenRecordService.EXTRA_DELAY, pendingConfig.delaySeconds)
             }
             ContextCompat.startForegroundService(context, startIntent)
 

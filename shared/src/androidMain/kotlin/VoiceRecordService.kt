@@ -31,11 +31,12 @@ class VoiceRecordService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var startTimeMs = 0L
+    private var pauseTimeMs = 0L
 
     private val timerRunnable = object : Runnable {
         override fun run() {
             if (_isRecording.value) {
-                _elapsedSeconds.value = (System.currentTimeMillis() - startTimeMs) / 1000L
+                if (!_isPaused.value) _elapsedSeconds.value = (android.os.SystemClock.elapsedRealtime() - startTimeMs) / 1000L
                 mainHandler.postDelayed(this, 250L)
             }
         }
@@ -51,6 +52,21 @@ class VoiceRecordService : Service() {
                     val useAgc = intent.getBooleanExtra(EXTRA_AUTO_GAIN, true)
                     startForegroundVoice()
                     startVoiceCapture(useNs, useAgc)
+                }
+            }
+            ACTION_TOGGLE_PAUSE -> {
+                if (_isRecording.value) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (_isPaused.value) {
+                        startTimeMs += now - pauseTimeMs
+                        captureEngine?.setPaused(false)
+                        _isPaused.value = false
+                    } else {
+                        pauseTimeMs = now
+                        captureEngine?.setPaused(true)
+                        _isPaused.value = true
+                        _elapsedSeconds.value = (now - startTimeMs) / 1000L
+                    }
                 }
             }
             ACTION_STOP -> {
@@ -104,7 +120,8 @@ class VoiceRecordService : Service() {
             start(currentAudioUri, fallbackFile)
         }
 
-        startTimeMs = System.currentTimeMillis()
+        startTimeMs = android.os.SystemClock.elapsedRealtime()
+        _isPaused.value = false
         _elapsedSeconds.value = 0L
         _isRecording.value = true
         mainHandler.post(timerRunnable)
@@ -123,6 +140,7 @@ class VoiceRecordService : Service() {
         }
         currentAudioUri = null
         _amplitude.value = 0f
+        _isPaused.value = false
         _isRecording.value = false
     }
 
@@ -136,12 +154,6 @@ class VoiceRecordService : Service() {
                 "CleanKit: Идёт запись голоса",
                 "Запись продолжается даже при выключенном экране. Нажмите «Стоп» для сохранения.",
                 "Стоп"
-            )
-            "zh" -> listOf(
-                "CleanKit 录音机",
-                "CleanKit：正在录音",
-                "熄屏状态下仍可继续录音，点击“停止”保存音频。",
-                "停止"
             )
             else -> listOf(
                 "CleanKit Voice Recorder",
@@ -194,6 +206,7 @@ class VoiceRecordService : Service() {
 
     companion object {
         const val ACTION_START = "com.cleanrec.app.VOICE_START"
+        const val ACTION_TOGGLE_PAUSE = "com.cleanrec.app.VOICE_TOGGLE_PAUSE"
         const val ACTION_STOP = "com.cleanrec.app.VOICE_STOP"
         const val EXTRA_NOISE_SUPPRESSOR = "EXTRA_NOISE_SUPPRESSOR"
         const val EXTRA_AUTO_GAIN = "EXTRA_AUTO_GAIN"
@@ -202,6 +215,9 @@ class VoiceRecordService : Service() {
 
         private val _isRecording = MutableStateFlow(false)
         val isRecording = _isRecording.asStateFlow()
+
+        private val _isPaused = MutableStateFlow(false)
+        val isPaused = _isPaused.asStateFlow()
 
         private val _amplitude = MutableStateFlow(0f)
         val amplitude = _amplitude.asStateFlow()

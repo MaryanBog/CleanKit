@@ -28,6 +28,11 @@ internal class VoiceCaptureEngine(
     private val onAmplitude: (Float) -> Unit
 ) {
     private val isRunning = AtomicBoolean(false)
+    private val paused = AtomicBoolean(false)
+    fun setPaused(value: Boolean) {
+        paused.set(value)
+        if (value) onAmplitude(0f)
+    }
     private var captureThread: Thread? = null
 
     private var audioRecord: AudioRecord? = null
@@ -138,7 +143,7 @@ internal class VoiceCaptureEngine(
         try {
             while (isRunning.get()) {
                 val readBytes = recorder.read(pcmBuffer, 0, pcmBuffer.size)
-                if (readBytes > 0) {
+                if (readBytes > 0 && !paused.get()) {
                     if (useSoftwareNs || useSoftwareAgc) {
                         applySoftwareDsp(pcmBuffer, readBytes)
                     }

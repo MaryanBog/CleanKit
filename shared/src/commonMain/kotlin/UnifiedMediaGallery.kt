@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.Text
+import androidx.compose.material.AlertDialog
+import androidx.compose.material.Slider
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +66,7 @@ fun UnifiedMediaGallery(
     var audios by remember { mutableStateOf<List<RecordedAudio>>(emptyList()) }
     var photos by remember { mutableStateOf<List<WorkshopFileItem>>(emptyList()) }
 
+    var trimmingAudio by remember { mutableStateOf<RecordedAudio?>(null) }
     var trimmingVideo by remember { mutableStateOf<RecordedVideo?>(null) }
     var previewPhoto by remember { mutableStateOf<WorkshopFileItem?>(null) }
 
@@ -74,6 +78,10 @@ fun UnifiedMediaGallery(
 
     LaunchedEffect(refreshTrigger) {
         reloadAll()
+    }
+
+    trimmingAudio?.let { audio ->
+        AudioTrimDialog(audio, voiceRepository, strings, onDismiss = { trimmingAudio = null }, onSaved = { reloadAll() })
     }
 
     trimmingVideo?.let { videoToTrim ->
@@ -221,6 +229,9 @@ fun UnifiedMediaGallery(
                                         scope.launch { reloadAll() }
                                     }
                                 },
+                                onTrim = if (entry.item.name.startsWith("Voice_") && entry.item.name.endsWith(".m4a", true) && entry.item.durationMs > 0) {
+                                    { ttsController.stopSpeaking(); voiceRepository.stopPlayback(); trimmingAudio = entry.item }
+                                } else null,
                                 onShare = { voiceRepository.shareAudio(entry.item) },
                                 onDelete = {
                                     scope.launch {
@@ -395,6 +406,7 @@ private fun UnifiedAudioCard(
     strings: Map<String, String>,
     onTogglePlay: () -> Unit,
     onDubToVideo: () -> Unit,
+    onTrim: (() -> Unit)?,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -461,6 +473,16 @@ private fun UnifiedAudioCard(
                 maxLines = 1,
                 softWrap = false,
                 color = CleanRecColors.TextSecondary
+            )
+        }
+
+        if (onTrim != null) {
+            CleanRecActionButton(
+                text = stringRes(strings, "action_trim", "Trim"),
+                bgColor = CleanRecColors.BgDark,
+                textColor = accentColor,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onTrim
             )
         }
 
@@ -654,4 +676,55 @@ private fun formatUnifiedSize(sizeBytes: Long): String {
         val tenths = (sizeBytes * 10L) / (1024L * 1024L)
         "${tenths / 10}.${tenths % 10} MB"
     }
+}
+
+@Composable
+private fun AudioTrimDialog(
+    audio: RecordedAudio,
+    repository: VoiceRepository,
+    strings: Map<String, String>,
+    onDismiss: () -> Unit,
+    onSaved: suspend () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val duration = audio.durationMs.toFloat()
+    var start by remember(audio.id) { mutableStateOf(0f) }
+    var end by remember(audio.id) { mutableStateOf(duration) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val valid = end - start >= minOf(100f, duration)
+    DisposableEffect(repository) { onDispose { repository.stopPlayback() } }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringRes(strings, "action_trim", "Trim") + " — " + audio.name) },
+        text = {
+            Column {
+                Text(stringRes(strings, "trim_start", "Start") + ": " + formatUnifiedDuration(start.toLong()))
+                Slider(value = start, onValueChange = { repository.stopPlayback(); start = it.coerceAtMost(end) }, valueRange = 0f..duration, enabled = !busy)
+                Text(stringRes(strings, "trim_end", "End") + ": " + formatUnifiedDuration(end.toLong()))
+                Slider(value = end, onValueChange = { repository.stopPlayback(); end = it.coerceAtLeast(start) }, valueRange = 0f..duration, enabled = !busy)
+                TextButton(enabled = valid && !busy, onClick = { failed = !repository.previewRange(audio, start.toLong(), end.toLong()) }) {
+                    Text(stringRes(strings, "trim_preview", "Preview"))
+                }
+                TextButton(enabled = !busy, onClick = { repository.stopPlayback() }) { Text(stringRes(strings, "action_pause", "Pause")) }
+                if (failed) Text(stringRes(strings, "audio_trim_error", "Audio operation failed"))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid && !busy, onClick = {
+                repository.stopPlayback()
+                busy = true
+                failed = false
+                scope.launch {
+                    try {
+                        if (repository.trimAudio(audio, start.toLong(), end.toLong())) {
+                            onSaved()
+                            onDismiss()
+                        } else failed = true
+                    } finally { busy = false }
+                }
+            }) { Text(stringRes(strings, "trim_save", "Save")) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringRes(strings, "trim_cancel", "Cancel")) } }
+    )
 }

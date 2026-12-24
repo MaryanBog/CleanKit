@@ -30,7 +30,9 @@ internal class AvCaptureEngine(
     private val height: Int,
     private val density: Int,
     private val recordMic: Boolean,
-    private val recordInternal: Boolean
+    private val recordInternal: Boolean,
+    private val frameRate: Int = 30,
+    private val videoBitrate: Int = 6_000_000
 ) {
     private var virtualDisplay: VirtualDisplay? = null
     private var videoEncoder: MediaCodec? = null
@@ -59,9 +61,12 @@ internal class AvCaptureEngine(
 
         val videoFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, 6_000_000)
-            setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+            setInteger(MediaFormat.KEY_BIT_RATE, videoBitrate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, frameRate.toFloat())
+            }
         }
         videoEncoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).apply {
             configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)

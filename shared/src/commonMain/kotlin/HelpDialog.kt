@@ -20,9 +20,9 @@ fun HelpDialog(
     val accentBtn = when (tool) {
         CleanKitTool.VOICE_RECORDER -> CleanRecColors.AccentSecondary
         CleanKitTool.AUDIO_EXTRACTOR -> Color(0xFF2EE59D)
-        CleanKitTool.HIDDEN_SETTINGS -> Color(0xFFFF9F1C)
         CleanKitTool.TEXT_TO_SPEECH -> TtsCoral
-        CleanKitTool.MEDIA_WORKSHOP -> WorkshopBlue
+        CleanKitTool.VIDEO_TOOLKIT -> VideoToolkitAmber
+        CleanKitTool.PHOTO_TOOLKIT -> WorkshopBlue
         else -> CleanRecColors.AccentCyan
     }
 
@@ -109,39 +109,6 @@ fun HelpDialog(
                     )
                 }
 
-                CleanKitTool.HIDDEN_SETTINGS -> {
-                    GuideStepItem(
-                        badge = "OS",
-                        badgeColor = Color(0xFFFF9F1C),
-                        title = stringRes(strings, "hs_guide_step1_title", "1. Built-in Android menus"),
-                        desc = stringRes(
-                            strings,
-                            "hs_guide_step1_desc",
-                            "Open deep system settings like Notification History or Radio Info in one tap."
-                        )
-                    )
-                    GuideStepItem(
-                        badge = "SAFE",
-                        badgeColor = Color(0xFF2EE59D),
-                        title = stringRes(strings, "hs_guide_step2_title", "2. Auto firmware check"),
-                        desc = stringRes(
-                            strings,
-                            "hs_guide_step2_desc",
-                            "CleanKit checks your phone firmware first and disables unsupported items safely."
-                        )
-                    )
-                    GuideStepItem(
-                        badge = "BACK",
-                        badgeColor = CleanRecColors.AccentCyan,
-                        title = stringRes(strings, "hs_guide_step3_title", "3. Return anytime"),
-                        desc = stringRes(
-                            strings,
-                            "hs_guide_step3_desc",
-                            "Press the system Back gesture or button to return straight to CleanKit."
-                        )
-                    )
-                }
-
                 CleanKitTool.TEXT_TO_SPEECH -> {
                     GuideStepItem(
                         badge = "TEXT",
@@ -150,7 +117,7 @@ fun HelpDialog(
                         desc = stringRes(
                             strings,
                             "tts_guide_step1_desc",
-                            "Type or paste any text — CleanKit auto-detects Russian, English, or Chinese."
+                            "Type or paste any text — CleanKit auto-detects Russian or English."
                         )
                     )
                     GuideStepItem(
@@ -160,7 +127,7 @@ fun HelpDialog(
                         desc = stringRes(
                             strings,
                             "tts_guide_step2_desc",
-                            "Tap Fit Video to auto-match speech speed to your clip, or tune pitch & speed manually."
+                            "Tap Fit Video to auto-match speech speed to your clip, or tune speech speed manually."
                         )
                     )
                     GuideStepItem(
@@ -175,37 +142,15 @@ fun HelpDialog(
                     )
                 }
 
-                CleanKitTool.MEDIA_WORKSHOP -> {
-                    GuideStepItem(
-                        badge = "JPG",
-                        badgeColor = WorkshopBlue,
-                        title = stringRes(strings, "ws_guide_step1_title", "1. Grab video cover"),
-                        desc = stringRes(
-                            strings,
-                            "ws_guide_step1_desc",
-                            "Extract a full-resolution .jpg cover frame from any video clip."
-                        )
-                    )
-                    GuideStepItem(
-                        badge = "FAST",
-                        badgeColor = Color(0xFF2EE59D),
-                        title = stringRes(strings, "ws_guide_step2_title", "2. Mute or speed up 1.5x"),
-                        desc = stringRes(
-                            strings,
-                            "ws_guide_step2_desc",
-                            "Remove audio or speed up video in a split second without losing quality."
-                        )
-                    )
-                    GuideStepItem(
-                        badge = "EXIF",
-                        badgeColor = Color(0xFFFF9F1C),
-                        title = stringRes(strings, "ws_guide_step3_title", "3. Strip photo GPS & EXIF"),
-                        desc = stringRes(
-                            strings,
-                            "ws_guide_step3_desc",
-                            "Clean hidden location and device tags from photos before posting online."
-                        )
-                    )
+                CleanKitTool.VIDEO_TOOLKIT -> {
+                    GuideStepItem("JPG", VideoToolkitAmber, stringRes(strings, "ws_cover_title", "Cover Frame Grabber"), stringRes(strings, "ws_cover_desc", "Save a frame from a video."))
+                    GuideStepItem("MP4", VideoToolkitAmber, stringRes(strings, "ws_merge_title", "Merge Video Clips"), stringRes(strings, "hub_video_desc", "Grab covers, merge, mirror and adjust video audio"))
+                    GuideStepItem("MP4", VideoToolkitAmber, stringRes(strings, "extract_btn_mute", "REMOVE AUDIO FROM VIDEO"), stringRes(strings, "video_mute_desc", "Remove the entire audio track from a video"))
+                    GuideStepItem("15%", VideoToolkitAmber, stringRes(strings, "extract_btn_quiet", "LOWER VIDEO AUDIO TO 15%"), stringRes(strings, "video_quiet_desc", "Reduce the volume of the entire audio track to 15%"))
+                }
+                CleanKitTool.PHOTO_TOOLKIT -> {
+                    GuideStepItem("EXIF", WorkshopBlue, stringRes(strings, "ws_exif_title", "Clean Photo Metadata"), stringRes(strings, "ws_exif_desc", "Remove hidden GPS and camera tags."))
+                    GuideStepItem("JPG", WorkshopBlue, stringRes(strings, "ws_compress_title", "Compress Photo"), stringRes(strings, "ws_compress_desc", "Shrink photos for sharing."))
                 }
 
                 else -> {
@@ -216,7 +161,7 @@ fun HelpDialog(
                         desc = stringRes(
                             strings,
                             "guide_step1_desc",
-                            "Tap START and allow capture. You have 5 seconds to open your game or app."
+                            "Tap START and allow capture. Recording starts after the selected delay."
                         )
                     )
                     GuideStepItem(

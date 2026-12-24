@@ -13,6 +13,8 @@ data class AudioHardwareFeatures(
 
 interface VoiceRecorderController {
     val isRecording: StateFlow<Boolean>
+    val isPaused: StateFlow<Boolean>
+    fun togglePause()
     val amplitude: StateFlow<Float>
     val elapsedSeconds: StateFlow<Long>
     val hardwareFeatures: AudioHardwareFeatures

@@ -3,9 +3,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class TtsConfig(
     val text: String,
-    val pitch: Float = 1.0f,
     val speechRate: Float = 1.0f,
-    val voiceIndex: Int = 0
+    val sentencePauseMs: Int = 0
 )
 
 enum class TtsSaveState {
@@ -13,7 +12,6 @@ enum class TtsSaveState {
     SAVING,
     SUCCESS,
     SUCCESS_VIDEO,
-    MISSING_VOICE_DATA,
     ERROR
 }
 
@@ -21,7 +19,6 @@ interface TextToSpeechController {
     val isReady: StateFlow<Boolean>
     val isSpeaking: StateFlow<Boolean>
     val saveState: StateFlow<TtsSaveState>
-    val availableVoiceCount: StateFlow<Int>
     val targetVideoUri: StateFlow<String?>
     val targetVideoName: StateFlow<String?>
     val targetVideoDurationMs: StateFlow<Long>
@@ -33,7 +30,6 @@ interface TextToSpeechController {
     fun pickVideoForTts(onVideoPicked: (recommendedSpeed: Float?) -> Unit)
     fun clearTargetVideo()
     fun dubExistingAudioToVideo(audioUriString: String, onDone: () -> Unit = {})
-    fun openTtsSettings()
     fun resetSaveState()
 }
 

@@ -1,7 +1,9 @@
 import java.nio.ByteOrder
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
+import android.media.MediaPlayer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -11,18 +13,13 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import android.speech.tts.Voice
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,18 +39,15 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-private val CyrillicRegex = Regex("""[\u0400-\u04FF]""")
-private val CjkRegex = Regex("""[\u4E00-\u9FFF]""")
 
 @Composable
 actual fun rememberTextToSpeechController(): TextToSpeechController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val isReadyFlow = remember { MutableStateFlow(false) }
+    val isReadyFlow = remember { MutableStateFlow(true) }
     val isSpeakingFlow = remember { MutableStateFlow(false) }
     val saveStateFlow = remember { MutableStateFlow(TtsSaveState.IDLE) }
-    val voiceCountFlow = remember { MutableStateFlow(0) }
 
     val targetVideoUriFlow = remember { MutableStateFlow<String?>(null) }
     val targetVideoNameFlow = remember { MutableStateFlow<String?>(null) }
@@ -64,8 +58,15 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
     var pendingExistingAudioDone by remember { mutableStateOf<(() -> Unit)?>(null) }
     var lastScriptForCalc by remember { mutableStateOf("") }
 
-    val pendingTempFiles = remember { mutableMapOf<String, Triple<File, Uri?, () -> Unit>>() }
-    val ttsHolder = remember { arrayOfNulls<TextToSpeech>(1) }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    fun stopPreview() {
+        previewJob?.cancel()
+        previewJob = null
+        player?.release()
+        player = null
+        isSpeakingFlow.value = false
+    }
 
     val videoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -105,80 +106,8 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
         }
     }
 
-    LaunchedEffect(context) {
-        withContext(Dispatchers.IO) {
-            val engine = TextToSpeech(context.applicationContext) { status ->
-                val ok = (status == TextToSpeech.SUCCESS)
-                isReadyFlow.value = ok
-            }
-
-            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    if (utteranceId?.startsWith("preview_") == true) {
-                        isSpeakingFlow.value = true
-                    }
-                }
-
-                override fun onDone(utteranceId: String?) {
-                    if (utteranceId == null) return
-                    if (utteranceId.startsWith("preview_")) {
-                        isSpeakingFlow.value = false
-                        return
-                    }
-                    val entry = pendingTempFiles.remove(utteranceId)
-                    if (entry != null) {
-                        val (tempFile, videoUri, onSavedCallback) = entry
-                        scope.launch {
-                            if (videoUri != null) {
-                                val dubbed = dubWavFileToVideoUri(context, tempFile, videoUri)
-                                tempFile.delete()
-                                saveStateFlow.value = if (dubbed) TtsSaveState.SUCCESS_VIDEO else TtsSaveState.ERROR
-                                if (dubbed) {
-                                    withContext(Dispatchers.Main) { onSavedCallback() }
-                                }
-                            } else {
-                                val saved = moveTempWavToMediaStore(context, tempFile)
-                                saveStateFlow.value = if (saved) TtsSaveState.SUCCESS else TtsSaveState.ERROR
-                                if (saved) {
-                                    withContext(Dispatchers.Main) { onSavedCallback() }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    handleFailure(utteranceId)
-                }
-
-                override fun onError(utteranceId: String?, errorCode: Int) {
-                    handleFailure(utteranceId)
-                }
-
-                private fun handleFailure(utteranceId: String?) {
-                    isSpeakingFlow.value = false
-                    if (utteranceId != null && pendingTempFiles.containsKey(utteranceId)) {
-                        val entry = pendingTempFiles.remove(utteranceId)
-                        entry?.first?.delete()
-                        saveStateFlow.value = TtsSaveState.ERROR
-                    }
-                }
-            })
-
-            ttsHolder[0] = engine
-        }
-    }
-
     DisposableEffect(Unit) {
-        onDispose {
-            try {
-                ttsHolder[0]?.stop()
-                ttsHolder[0]?.shutdown()
-            } catch (_: Exception) {
-            }
-            ttsHolder[0] = null
-        }
+        onDispose { stopPreview() }
     }
 
     return remember(context) {
@@ -186,66 +115,64 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
             override val isReady: StateFlow<Boolean> = isReadyFlow.asStateFlow()
             override val isSpeaking: StateFlow<Boolean> = isSpeakingFlow.asStateFlow()
             override val saveState: StateFlow<TtsSaveState> = saveStateFlow.asStateFlow()
-            override val availableVoiceCount: StateFlow<Int> = voiceCountFlow.asStateFlow()
             override val targetVideoUri: StateFlow<String?> = targetVideoUriFlow.asStateFlow()
             override val targetVideoName: StateFlow<String?> = targetVideoNameFlow.asStateFlow()
             override val targetVideoDurationMs: StateFlow<Long> = targetVideoDurationFlow.asStateFlow()
 
-            override fun updateDetectedVoices(text: String) {
-                lastScriptForCalc = text
-                val tts = ttsHolder[0] ?: return
-                if (!isReadyFlow.value) return
-                val locale = detectTextLocale(text)
-                voiceCountFlow.value = findVoicesForLocale(tts, locale).size
-            }
+            override fun updateDetectedVoices(text: String) { lastScriptForCalc = text }
 
             override fun speakPreview(config: TtsConfig) {
-                val tts = ttsHolder[0] ?: return
-                val cleanText = config.text.trim()
-                if (!isReadyFlow.value || cleanText.isEmpty()) return
-
-                val langSupported = applyAutoLanguageAndVoice(tts, config)
-                if (!langSupported) {
-                    saveStateFlow.value = TtsSaveState.MISSING_VOICE_DATA
-                    return
-                }
+                if (config.text.isBlank() || saveStateFlow.value == TtsSaveState.SAVING) return
+                stopPreview()
                 saveStateFlow.value = TtsSaveState.IDLE
-                val utteranceId = "preview_${UUID.randomUUID()}"
-                tts.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                isSpeakingFlow.value = true
+                previewJob = scope.launch {
+                    val wav = File(context.cacheDir, "preview_${UUID.randomUUID()}.wav")
+                    try {
+                        withContext(Dispatchers.IO) {
+                            EmbeddedVoiceEngine.synthesize(context, config.text.trim(), config.speechRate, wav, config.sentencePauseMs)
+                        }
+                        val mp = MediaPlayer()
+                        player = mp
+                        mp.setDataSource(wav.absolutePath)
+                        mp.setOnCompletionListener {
+                            if (player === it) { player = null; isSpeakingFlow.value = false; it.release() }
+                        }
+                        mp.setOnErrorListener { failed, _, _ ->
+                            if (player === failed) { player = null; isSpeakingFlow.value = false; failed.release(); saveStateFlow.value = TtsSaveState.ERROR }
+                            true
+                        }
+                        mp.prepare()
+                        mp.start()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        stopPreview()
+                        saveStateFlow.value = TtsSaveState.ERROR
+                    } finally { wav.delete() }
+                }
             }
 
-            override fun stopSpeaking() {
-                try {
-                    ttsHolder[0]?.stop()
-                } catch (_: Exception) {
-                }
-                isSpeakingFlow.value = false
-            }
+            override fun stopSpeaking() { stopPreview() }
 
             override fun synthesizeToFile(config: TtsConfig, onSaved: () -> Unit) {
-                val tts = ttsHolder[0] ?: return
-                val cleanText = config.text.trim()
-                if (!isReadyFlow.value || cleanText.isEmpty()) return
-
-                stopSpeaking()
-                val langSupported = applyAutoLanguageAndVoice(tts, config)
-                if (!langSupported) {
-                    saveStateFlow.value = TtsSaveState.MISSING_VOICE_DATA
-                    return
-                }
-
+                if (config.text.isBlank() || saveStateFlow.value == TtsSaveState.SAVING) return
+                stopPreview()
                 saveStateFlow.value = TtsSaveState.SAVING
-                val utteranceId = "file_${UUID.randomUUID()}"
-                val tempFile = File(context.cacheDir, "tts_tmp_${System.currentTimeMillis()}.wav")
                 val videoUri = targetVideoUriFlow.value?.let { Uri.parse(it) }
-                pendingTempFiles[utteranceId] = Triple(tempFile, videoUri, onSaved)
-
-                val params = Bundle()
-                val res = tts.synthesizeToFile(cleanText, params, tempFile, utteranceId)
-                if (res != TextToSpeech.SUCCESS) {
-                    pendingTempFiles.remove(utteranceId)
-                    tempFile.delete()
-                    saveStateFlow.value = TtsSaveState.ERROR
+                scope.launch {
+                    val wav = File(context.cacheDir, "tts_${UUID.randomUUID()}.wav")
+                    try {
+                        withContext(Dispatchers.IO) {
+                            EmbeddedVoiceEngine.synthesize(context, config.text.trim(), config.speechRate, wav, config.sentencePauseMs)
+                        }
+                        val ok = if (videoUri != null) dubWavFileToVideoUri(context, wav, videoUri)
+                            else moveTempWavToMediaStore(context, wav)
+                        saveStateFlow.value = if (!ok) TtsSaveState.ERROR else if (videoUri != null) TtsSaveState.SUCCESS_VIDEO else TtsSaveState.SUCCESS
+                        if (ok) onSaved()
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { saveStateFlow.value = TtsSaveState.ERROR }
+                    finally { wav.delete() }
                 }
             }
 
@@ -267,23 +194,6 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
                 videoPickerLauncher.launch("video/*")
             }
 
-            override fun openTtsSettings() {
-                try {
-                    val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(installIntent)
-                } catch (_: Exception) {
-                    try {
-                        val settingsIntent = Intent("com.android.settings.TTS_SETTINGS").apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(settingsIntent)
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-
             override fun resetSaveState() {
                 saveStateFlow.value = TtsSaveState.IDLE
             }
@@ -294,8 +204,7 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
 private fun calculateRecommendedSpeechRate(text: String, videoDurationMs: Long): Float? {
     val clean = text.trim()
     if (clean.isEmpty() || videoDurationMs <= 1000L) return null
-    val isCjk = CjkRegex.containsMatchIn(clean)
-    val charsPerSecAt1x = if (isCjk) 4.5f else 13.5f
+    val charsPerSecAt1x = 13.5f
     val estimatedSecondsAt1x = clean.length / charsPerSecAt1x
     val targetSeconds = (videoDurationMs / 1000f) * 0.94f
     val rawSpeed = estimatedSecondsAt1x / targetSeconds
@@ -322,46 +231,6 @@ private fun inspectVideoInfo(context: Context, uri: Uri): Pair<String, Long> {
         runCatching { retriever.release() }
     }
     return name to durationMs
-}
-
-private fun detectTextLocale(text: String): Locale {
-    return when {
-        CyrillicRegex.containsMatchIn(text) -> Locale("ru", "RU")
-        CjkRegex.containsMatchIn(text) -> Locale.SIMPLIFIED_CHINESE
-        else -> Locale.US
-    }
-}
-
-private fun findVoicesForLocale(tts: TextToSpeech, locale: Locale): List<Voice> {
-    return try {
-        val allVoices = tts.voices ?: return emptyList()
-        allVoices
-            .filter { v ->
-                v.locale.language.equals(locale.language, ignoreCase = true) &&
-                    (v.features == null || !v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
-            }
-            .sortedBy { it.name }
-    } catch (_: Exception) {
-        emptyList()
-    }
-}
-
-private fun applyAutoLanguageAndVoice(tts: TextToSpeech, config: TtsConfig): Boolean {
-    val detectedLocale = detectTextLocale(config.text)
-    val langRes = tts.setLanguage(detectedLocale)
-
-    val matchingVoices = findVoicesForLocale(tts, detectedLocale)
-    if (matchingVoices.isNotEmpty()) {
-        val selectedVoice = matchingVoices[config.voiceIndex.mod(matchingVoices.size)]
-        try {
-            tts.voice = selectedVoice
-        } catch (_: Exception) {
-        }
-    }
-
-    tts.setPitch(config.pitch.coerceIn(0.5f, 1.8f))
-    tts.setSpeechRate(config.speechRate.coerceIn(0.5f, 2.0f))
-    return langRes != TextToSpeech.LANG_MISSING_DATA && langRes != TextToSpeech.LANG_NOT_SUPPORTED
 }
 
 private suspend fun dubAudioUriToVideoUri(

@@ -1,3 +1,13 @@
+import android.content.ContentValues
+import android.media.MediaExtractor
+import android.media.MediaMuxer
+import android.media.MediaFormat
+import android.media.MediaCodec
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import java.nio.ByteBuffer
 import android.content.ClipData
 import android.content.ContentUris
 import android.content.Intent
@@ -130,7 +140,93 @@ actual fun rememberVoiceRepository(): VoiceRepository {
                 }
             }
 
+            private val previewHandler = Handler(Looper.getMainLooper())
+            private val previewStop = Runnable { stopPlayback() }
+
+            override fun previewRange(audio: RecordedAudio, startMs: Long, endMs: Long): Boolean {
+                stopPlayback()
+                if (startMs < 0 || endMs <= startMs || endMs > audio.durationMs) return false
+                return try {
+                    val player = MediaPlayer()
+                    mediaPlayer = player
+                    player.setDataSource(context, Uri.parse(audio.id))
+                    player.setOnCompletionListener { stopPlayback() }
+                    player.prepare()
+                    player.setOnSeekCompleteListener {
+                        if (mediaPlayer === player) {
+                            player.start()
+                            _playingId.value = audio.id
+                            previewHandler.postDelayed(previewStop, endMs - startMs)
+                        }
+                    }
+                    player.seekTo(startMs.toInt())
+                    true
+                } catch (_: Exception) {
+                    stopPlayback()
+                    false
+                }
+            }
+
+            override suspend fun trimAudio(audio: RecordedAudio, startMs: Long, endMs: Long): Boolean = withContext(Dispatchers.IO) {
+                if (Build.VERSION.SDK_INT < 29 || startMs < 0 || endMs <= startMs || endMs > audio.durationMs) return@withContext false
+                val resolver = context.contentResolver
+                val extractor = MediaExtractor()
+                var output: Uri? = null
+                var success = false
+                try {
+                    extractor.setDataSource(context, Uri.parse(audio.id), null)
+                    val track = (0 until extractor.trackCount).firstOrNull {
+                        extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC
+                    } ?: return@withContext false
+                    val format = extractor.getTrackFormat(track)
+                    extractor.selectTrack(track)
+                    extractor.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    val values = ContentValues().apply {
+                        put(MediaStore.Audio.Media.DISPLAY_NAME, "Voice_Trim_${System.currentTimeMillis()}.m4a")
+                        put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
+                        put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/CleanKit")
+                        put(MediaStore.Audio.Media.IS_PENDING, 1)
+                    }
+                    val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+                    output = uri
+                    resolver.openFileDescriptor(uri, "rw")?.use { fd ->
+                        val muxer = MediaMuxer(fd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                        try {
+                            val outTrack = muxer.addTrack(format)
+                            muxer.start()
+                            val buffer = ByteBuffer.allocate(1024 * 1024)
+                            val info = MediaCodec.BufferInfo()
+                            var first = -1L
+                            while (true) {
+                                val time = extractor.sampleTime
+                                if (time < 0 || time >= endMs * 1000) break
+                                if (time >= startMs * 1000) {
+                                    buffer.clear()
+                                    val count = extractor.readSampleData(buffer, 0)
+                                    if (count <= 0) break
+                                    if (first < 0) first = time
+                                    info.set(0, count, time - first, 0)
+                                    muxer.writeSampleData(outTrack, buffer, info)
+                                }
+                                if (!extractor.advance()) break
+                            }
+                            muxer.stop()
+                            if (first < 0) error("Empty audio range")
+                        } finally { muxer.release() }
+                    } ?: return@withContext false
+                    success = resolver.update(uri, ContentValues().apply {
+                        put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    }, null, null) > 0
+                    success
+                } catch (_: Exception) { false }
+                finally {
+                    extractor.release()
+                    if (!success) output?.let { runCatching { resolver.delete(it, null, null) } }
+                }
+            }
+
             override fun stopPlayback() {
+                previewHandler.removeCallbacks(previewStop)
                 try {
                     mediaPlayer?.stop()
                 } catch (_: Exception) {

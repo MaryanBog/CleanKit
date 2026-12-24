@@ -59,6 +59,12 @@ actual fun rememberVoiceRecorder(): VoiceRecorderController {
     return remember(context, features) {
         object : VoiceRecorderController {
             override val isRecording: StateFlow<Boolean> = VoiceRecordService.isRecording
+            override val isPaused: StateFlow<Boolean> = VoiceRecordService.isPaused
+            override fun togglePause() {
+                context.startService(Intent(context, VoiceRecordService::class.java).apply {
+                    action = VoiceRecordService.ACTION_TOGGLE_PAUSE
+                })
+            }
             override val amplitude: StateFlow<Float> = VoiceRecordService.amplitude
             override val elapsedSeconds: StateFlow<Long> = VoiceRecordService.elapsedSeconds
             override val hardwareFeatures: AudioHardwareFeatures = features

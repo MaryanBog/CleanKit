@@ -1,4 +1,12 @@
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,9 +35,9 @@ enum class CleanKitTool {
     SCREEN_RECORDER,
     VOICE_RECORDER,
     AUDIO_EXTRACTOR,
-    HIDDEN_SETTINGS,
     TEXT_TO_SPEECH,
-    MEDIA_WORKSHOP
+    VIDEO_TOOLKIT,
+    PHOTO_TOOLKIT
 }
 
 private data class ToolCardItem(
@@ -44,6 +52,7 @@ private data class ToolCardItem(
 @Composable
 fun ToolHubScreen(
     strings: Map<String, String>,
+    hiddenTools: Set<CleanKitTool>,
     onSelectTool: (CleanKitTool) -> Unit
 ) {
     val openLabel = stringRes(strings, "hub_open", "OPEN")
@@ -67,18 +76,10 @@ fun ToolHubScreen(
         ToolCardItem(
             id = CleanKitTool.AUDIO_EXTRACTOR,
             badge = "M4A • ZERO LOSS",
-            title = stringRes(strings, "hub_extract_title", "Audio Extractor"),
+            title = stringRes(strings, "hub_extract_title", "Audio Toolkit"),
             description = stringRes(strings, "hub_extract_desc", "Extract audio track from video without re-encoding"),
             buttonText = openLabel,
             accentColor = Color(0xFF2EE59D)
-        ),
-        ToolCardItem(
-            id = CleanKitTool.HIDDEN_SETTINGS,
-            badge = "OS • INTENTS",
-            title = stringRes(strings, "hub_hidden_title", "Hidden Settings"),
-            description = stringRes(strings, "hub_hidden_desc", "Notification history, network & battery info"),
-            buttonText = openLabel,
-            accentColor = Color(0xFFFF9F1C)
         ),
         ToolCardItem(
             id = CleanKitTool.TEXT_TO_SPEECH,
@@ -89,15 +90,25 @@ fun ToolHubScreen(
             accentColor = TtsCoral
         ),
         ToolCardItem(
-            id = CleanKitTool.MEDIA_WORKSHOP,
-            badge = "MEDIA • TOOLS",
-            title = stringRes(strings, "hub_ws_title", "Media Workshop"),
-            description = stringRes(strings, "hub_ws_desc", "Cover frame, mute video, 1.5x speed & strip photo EXIF"),
+            id = CleanKitTool.VIDEO_TOOLKIT,
+            badge = "MP4 • TOOLS",
+            title = stringRes(strings, "hub_video_title", "Video Toolkit"),
+            description = stringRes(strings, "hub_video_desc", "Grab covers, merge, mirror and adjust video audio"),
+            buttonText = openLabel,
+            accentColor = VideoToolkitAmber
+        ),
+        ToolCardItem(
+            id = CleanKitTool.PHOTO_TOOLKIT,
+            badge = "JPG • TOOLS",
+            title = stringRes(strings, "hub_photo_title", "Photo Toolkit"),
+            description = stringRes(strings, "hub_photo_desc", "Clean metadata and compress photos"),
             buttonText = openLabel,
             accentColor = WorkshopBlue
         )
-    )
+    ).filterNot { it.id in hiddenTools }
 
+    Box(Modifier.fillMaxSize()) {
+    DarkHexagonBackground(Modifier.fillMaxSize())
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -142,7 +153,7 @@ fun ToolHubScreen(
                             item = item,
                             modifier = Modifier
                                 .width(195.dp)
-                                .height(205.dp),
+                                .height(180.dp),
                             onClick = { onSelectTool(item.id) }
                         )
                     }
@@ -170,7 +181,7 @@ fun ToolHubScreen(
                     ) {
                         Text(
                             text = "CLEANKIT",
-                            fontSize = 28.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 4.sp,
                             color = CleanRecColors.TextPrimary
@@ -194,12 +205,13 @@ fun ToolHubScreen(
                         item = item,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(210.dp),
+                            .height(180.dp),
                         onClick = { onSelectTool(item.id) }
                     )
                 }
             }
         }
+    }
     }
 }
 
@@ -213,17 +225,19 @@ private fun ToolTableCard(
         modifier = modifier
             .clip(CleanRecShapes.Card)
             .clickable(onClick = onClick),
-        color = CleanRecColors.SurfaceDark,
+        color = Color.Transparent,
         shape = CleanRecShapes.Card,
         border = BorderStroke(1.5.dp, item.accentColor)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .background(Brush.verticalGradient(listOf(item.accentColor.copy(alpha = 0.18f), CleanRecColors.SurfaceDark, CleanRecColors.SurfaceDark)))
+                .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            CleanToolIcon(item.id, item.accentColor, Modifier.size(32.dp))
             Box(
                 modifier = Modifier
                     .clip(CleanRecShapes.Pill)
@@ -266,25 +280,41 @@ private fun ToolTableCard(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CleanRecShapes.Button)
-                    .background(item.accentColor.copy(alpha = 0.14f))
-                    .border(
-                        width = 1.dp,
-                        color = item.accentColor.copy(alpha = 0.7f),
-                        shape = CleanRecShapes.Button
-                    )
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = item.buttonText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = item.accentColor
+
+        }
+    }
+}
+
+
+@Composable
+internal fun DarkHexagonBackground(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val radius = 34.dp.toPx()
+        val hexHeight = sqrt(3f) * radius
+        val horizStep = 1.5f * radius
+
+        val cols = (size.width / horizStep).toInt() + 2
+        val rows = (size.height / hexHeight).toInt() + 2
+
+        val path = Path()
+        for (col in 0..cols) {
+            val centerX = col * horizStep
+            val yOffset = if (col % 2 == 1) hexHeight / 2f else 0f
+
+            for (row in 0..rows) {
+                val centerY = row * hexHeight + yOffset
+                path.reset()
+                for (i in 0 until 6) {
+                    val angleRad = (60.0 * i) * PI / 180.0
+                    val x = centerX + radius * cos(angleRad).toFloat()
+                    val y = centerY + radius * sin(angleRad).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                drawPath(
+                    path = path,
+                    color = CleanRecColors.TextSecondary.copy(alpha = 0.10f),
+                    style = Stroke(width = 1.dp.toPx())
                 )
             }
         }

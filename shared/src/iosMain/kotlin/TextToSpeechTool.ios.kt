@@ -10,7 +10,6 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
             override val isReady: StateFlow<Boolean> = MutableStateFlow(false)
             override val isSpeaking: StateFlow<Boolean> = MutableStateFlow(false)
             override val saveState: StateFlow<TtsSaveState> = MutableStateFlow(TtsSaveState.IDLE)
-            override val availableVoiceCount: StateFlow<Int> = MutableStateFlow(0)
             override val targetVideoUri: StateFlow<String?> = MutableStateFlow(null)
             override val targetVideoName: StateFlow<String?> = MutableStateFlow(null)
             override val targetVideoDurationMs: StateFlow<Long> = MutableStateFlow(0L)
@@ -21,7 +20,6 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
             override fun pickVideoForTts(onVideoPicked: (Float?) -> Unit) {}
             override fun clearTargetVideo() {}
             override fun dubExistingAudioToVideo(audioUriString: String, onDone: () -> Unit) {}
-            override fun openTtsSettings() {}
             override fun resetSaveState() {}
         }
     }

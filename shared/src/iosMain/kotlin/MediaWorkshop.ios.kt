@@ -13,6 +13,9 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
             override val coverPickerUri: StateFlow<String?> = MutableStateFlow(null)
             override val coverDurationMs: StateFlow<Long> = MutableStateFlow(0L)
             override val coverPreview: StateFlow<ImageBitmap?> = MutableStateFlow(null)
+            override val trimVideo: StateFlow<RecordedVideo?> = MutableStateFlow(null)
+            override fun closeTrimEditor() {}
+            override fun saveTrim(startMs: Long, endMs: Long) {}
             override fun runOperation(op: MediaWorkshopOp) {}
             override fun seekCoverFrame(timeMs: Long) {}
             override fun saveCurrentCover() {}

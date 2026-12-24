@@ -47,16 +47,20 @@ class ScreenRecordService : Service() {
                 val recordMic = intent.getBooleanExtra(EXTRA_RECORD_MIC, true)
                 val recordInternal = intent.getBooleanExtra(EXTRA_RECORD_INTERNAL, false)
                 val quality = intent.getIntExtra(EXTRA_QUALITY, 1080)
+                val fps = intent.getIntExtra(EXTRA_FPS, 30).coerceIn(24, 60)
+                val bitrate = intent.getIntExtra(EXTRA_BITRATE, 6).coerceIn(3, 12) * 1_000_000
+                val delaySeconds = intent.getIntExtra(EXTRA_DELAY, 5).coerceIn(0, 10)
 
                 if (resultCode == Activity.RESULT_OK && data != null) {
-                    startForegroundWithType(recordMic, isWaiting = true)
+                    startForegroundWithType(recordMic, isWaiting = delaySeconds > 0, delaySeconds = delaySeconds)
 
                     delayedStartRunnable?.let { mainHandler.removeCallbacks(it) }
                     delayedStartRunnable = Runnable {
                         startForegroundWithType(recordMic, isWaiting = false)
-                        startRecording(resultCode, data, recordMic, recordInternal, quality)
+                        delayedStartRunnable = null
+                        startRecording(resultCode, data, recordMic, recordInternal, quality, fps, bitrate)
                     }
-                    mainHandler.postDelayed(delayedStartRunnable!!, 5_000L)
+                    mainHandler.postDelayed(delayedStartRunnable!!, delaySeconds * 1000L)
                 }
             }
             ACTION_STOP -> {
@@ -69,8 +73,8 @@ class ScreenRecordService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startForegroundWithType(recordMic: Boolean, isWaiting: Boolean) {
-        val notification = RecordNotificationHelper.buildNotification(this, isWaiting)
+    private fun startForegroundWithType(recordMic: Boolean, isWaiting: Boolean, delaySeconds: Int = 0) {
+        val notification = RecordNotificationHelper.buildNotification(this, isWaiting, delaySeconds)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val type = if (recordMic) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
@@ -89,7 +93,9 @@ class ScreenRecordService : Service() {
         data: Intent,
         recordMic: Boolean,
         recordInternal: Boolean,
-        maxHeight: Int
+        maxHeight: Int,
+        fps: Int,
+        bitrate: Int
     ) {
         val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = projectionManager.getMediaProjection(resultCode, data) ?: return
@@ -131,7 +137,9 @@ class ScreenRecordService : Service() {
             height = targetHeight,
             density = metrics.densityDpi,
             recordMic = recordMic,
-            recordInternal = recordInternal
+            recordInternal = recordInternal,
+            frameRate = fps,
+            videoBitrate = bitrate
         ).apply { start() }
 
         _isRecording.value = true
@@ -165,6 +173,9 @@ class ScreenRecordService : Service() {
         const val EXTRA_RECORD_MIC = "EXTRA_RECORD_MIC"
         const val EXTRA_RECORD_INTERNAL = "EXTRA_RECORD_INTERNAL"
         const val EXTRA_QUALITY = "EXTRA_QUALITY"
+        const val EXTRA_FPS = "EXTRA_FPS"
+        const val EXTRA_BITRATE = "EXTRA_BITRATE"
+        const val EXTRA_DELAY = "EXTRA_DELAY"
         private const val NOTIFICATION_ID = 1001
         private val _isRecording = MutableStateFlow(false)
         val isRecording = _isRecording.asStateFlow()

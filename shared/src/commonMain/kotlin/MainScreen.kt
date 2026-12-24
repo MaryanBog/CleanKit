@@ -15,6 +15,8 @@ fun MainScreen() {
     val initialLang = defaultSystemLanguage()
     var currentLang by rememberSaveable { mutableStateOf(initialLang) }
     val strings = rememberAppStrings(selectedLang = currentLang)
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val (hiddenTools, setToolVisible) = rememberDesktopModules()
 
     var activeToolName by rememberSaveable { mutableStateOf(CleanKitTool.HUB.name) }
     val activeTool = remember(activeToolName) {
@@ -25,13 +27,14 @@ fun MainScreen() {
     var voiceTab by rememberSaveable { mutableStateOf(0) }
     var extractTab by rememberSaveable { mutableStateOf(0) }
     var ttsTab by rememberSaveable { mutableStateOf(0) }
+    var photoTab by rememberSaveable { mutableStateOf(0) }
     var wsTab by rememberSaveable { mutableStateOf(0) }
 
     val (showScreenOnboarding, completeScreenOnboarding) = rememberShouldShowOnboarding("onboarding_done")
     val (showVoiceOnboarding, completeVoiceOnboarding) = rememberShouldShowOnboarding("onboarding_voice_done")
     val (showExtractOnboarding, completeExtractOnboarding) = rememberShouldShowOnboarding("onboarding_extract_done")
-    val (showHiddenOnboarding, completeHiddenOnboarding) = rememberShouldShowOnboarding("onboarding_hidden_done")
     val (showTtsOnboarding, completeTtsOnboarding) = rememberShouldShowOnboarding("onboarding_tts_done")
+    val (showPhotoOnboarding, completePhotoOnboarding) = rememberShouldShowOnboarding("onboarding_photo_done")
     val (showWsOnboarding, completeWsOnboarding) = rememberShouldShowOnboarding("onboarding_ws_done")
     var showHelpManually by rememberSaveable { mutableStateOf(false) }
 
@@ -39,9 +42,9 @@ fun MainScreen() {
         CleanKitTool.SCREEN_RECORDER -> showScreenOnboarding
         CleanKitTool.VOICE_RECORDER -> showVoiceOnboarding
         CleanKitTool.AUDIO_EXTRACTOR -> showExtractOnboarding
-        CleanKitTool.HIDDEN_SETTINGS -> showHiddenOnboarding
         CleanKitTool.TEXT_TO_SPEECH -> showTtsOnboarding
-        CleanKitTool.MEDIA_WORKSHOP -> showWsOnboarding
+        CleanKitTool.VIDEO_TOOLKIT -> showWsOnboarding
+        CleanKitTool.PHOTO_TOOLKIT -> showPhotoOnboarding
         CleanKitTool.HUB -> false
     }
 
@@ -53,9 +56,9 @@ fun MainScreen() {
                 if (activeTool == CleanKitTool.SCREEN_RECORDER && showScreenOnboarding) completeScreenOnboarding()
                 if (activeTool == CleanKitTool.VOICE_RECORDER && showVoiceOnboarding) completeVoiceOnboarding()
                 if (activeTool == CleanKitTool.AUDIO_EXTRACTOR && showExtractOnboarding) completeExtractOnboarding()
-                if (activeTool == CleanKitTool.HIDDEN_SETTINGS && showHiddenOnboarding) completeHiddenOnboarding()
                 if (activeTool == CleanKitTool.TEXT_TO_SPEECH && showTtsOnboarding) completeTtsOnboarding()
-                if (activeTool == CleanKitTool.MEDIA_WORKSHOP && showWsOnboarding) completeWsOnboarding()
+                if (activeTool == CleanKitTool.PHOTO_TOOLKIT && showPhotoOnboarding) completePhotoOnboarding()
+                if (activeTool == CleanKitTool.VIDEO_TOOLKIT && showWsOnboarding) completeWsOnboarding()
                 showHelpManually = false
             }
         )
@@ -72,6 +75,16 @@ fun MainScreen() {
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
+                if (showSettings) {
+                    CleanKitSettingsScreen(
+                        currentLang = currentLang,
+                        strings = strings,
+                        hiddenTools = hiddenTools,
+                        onToolVisibilityChanged = setToolVisible,
+                        onLanguageChanged = { currentLang = it },
+                        onBack = { showSettings = false }
+                    )
+                } else {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -115,15 +128,17 @@ fun MainScreen() {
                             )
                         }
 
+                        if (activeTool == CleanKitTool.HUB) {
                         CleanRecActionButton(
-                            text = currentLang.uppercase(),
+                            text = "⚙",
                             bgColor = CleanRecColors.SurfaceDark,
                             textColor = CleanRecColors.AccentCyan,
                             shape = CleanRecShapes.Button,
                             paddingH = 14.dp,
                             paddingV = 6.dp,
-                            onClick = { currentLang = nextLanguage(currentLang) }
+                            onClick = { showSettings = true }
                         )
+                        }
                     }
                 }
 
@@ -132,6 +147,7 @@ fun MainScreen() {
                         Box(modifier = Modifier.weight(1f)) {
                             ToolHubScreen(
                                 strings = strings,
+                                hiddenTools = hiddenTools,
                                 onSelectTool = { tool -> activeToolName = tool.name }
                             )
                         }
@@ -208,12 +224,6 @@ fun MainScreen() {
                         )
                     }
 
-                    CleanKitTool.HIDDEN_SETTINGS -> {
-                        Box(modifier = Modifier.weight(1f)) {
-                            HiddenSettingsScreen(strings = strings)
-                        }
-                    }
-
                     CleanKitTool.TEXT_TO_SPEECH -> {
                         val voiceRepository = rememberVoiceRepository()
                         val videoRepository = rememberVideoRepository()
@@ -240,26 +250,31 @@ fun MainScreen() {
                         )
                     }
 
-                    CleanKitTool.MEDIA_WORKSHOP -> {
+                    CleanKitTool.VIDEO_TOOLKIT, CleanKitTool.PHOTO_TOOLKIT -> {
+                        val isPhoto = activeTool == CleanKitTool.PHOTO_TOOLKIT
+                        val tab = if (isPhoto) photoTab else wsTab
+                        val setTab: (Int) -> Unit = { if (isPhoto) photoTab = it else wsTab = it }
                         val workshop = rememberMediaWorkshop()
                         Box(modifier = Modifier.weight(1f)) {
                             MediaWorkshopScreen(
                                 workshop = workshop,
-                                selectedTab = wsTab,
+                                selectedTab = tab,
+                                isPhoto = isPhoto,
                                 strings = strings,
-                                onSwitchToGallery = { wsTab = 1 }
+                                onSwitchToGallery = { setTab(1) }
                             )
                         }
 
                         BottomTabBar(
                             leftTitle = stringRes(strings, "ws_tab_tools", "Tools"),
                             rightTitle = stringRes(strings, "ws_tab_files", "Created Files"),
-                            selectedIndex = wsTab,
-                            accentColor = WorkshopBlue,
+                            selectedIndex = tab,
+                            accentColor = if (isPhoto) WorkshopBlue else VideoToolkitAmber,
                             activeTextColor = CleanRecColors.BgDark,
-                            onSelect = { wsTab = it }
+                            onSelect = setTab
                         )
                     }
+                }
                 }
             }
         }

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +57,7 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
     val statusFlow = remember { MutableStateFlow(WorkshopStatus.IDLE) }
     val lastNameFlow = remember { MutableStateFlow<String?>(null) }
 
+    val trimFlow = remember { MutableStateFlow<RecordedVideo?>(null) }
     val coverUriFlow = remember { MutableStateFlow<String?>(null) }
     val coverDurationFlow = remember { MutableStateFlow(0L) }
     val coverPreviewFlow = remember { MutableStateFlow<ImageBitmap?>(null) }
@@ -92,6 +94,23 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
         }
     }
 
+    var audioTargetVideo by remember { mutableStateOf<Uri?>(null) }
+    val audioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { audioUri: Uri? ->
+        val videoUri = audioTargetVideo
+        audioTargetVideo = null
+        if (audioUri != null && videoUri != null) {
+            statusFlow.value = WorkshopStatus.PROCESSING
+            scope.launch {
+                val (resStatus, fileName) = replaceVideoAudio(context, videoUri, audioUri)
+                lastNameFlow.value = fileName
+                statusFlow.value = resStatus
+                if (resStatus == WorkshopStatus.SUCCESS) onFileCreated()
+            }
+        }
+    }
+
     val pickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -99,6 +118,20 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
         pendingOp = null
         if (uri != null && op != null) {
             when (op) {
+                MediaWorkshopOp.REPLACE_AUDIO -> {
+                    audioTargetVideo = uri
+                    audioLauncher.launch("audio/*")
+                }
+                MediaWorkshopOp.TRIM_VIDEO -> {
+                    scope.launch {
+                        statusFlow.value = WorkshopStatus.PROCESSING
+                        val duration = withContext(Dispatchers.IO) { getVideoDurationMs(context, uri) }
+                        if (duration >= 500L) {
+                            trimFlow.value = RecordedVideo(uri.toString(), "Video", duration, 0L, 0L)
+                            statusFlow.value = WorkshopStatus.IDLE
+                        } else statusFlow.value = WorkshopStatus.ERROR
+                    }
+                }
                 MediaWorkshopOp.GRAB_COVER -> {
                     scope.launch(Dispatchers.IO) {
                         val durMs = getVideoDurationMs(context, uri)
@@ -112,10 +145,40 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
                         }
                     }
                 }
-                MediaWorkshopOp.MIRROR_VIDEO -> {
+                MediaWorkshopOp.ROTATE_90, MediaWorkshopOp.ROTATE_180, MediaWorkshopOp.ROTATE_270 -> {
                     scope.launch {
                         statusFlow.value = WorkshopStatus.PROCESSING
-                        val (resStatus, fileName) = mirrorVideoOpenGl(context, uri)
+                        val angle = when (op) {
+                            MediaWorkshopOp.ROTATE_90 -> 90
+                            MediaWorkshopOp.ROTATE_180 -> 180
+                            else -> 270
+                        }
+                        val (resStatus, fileName) = rotateVideoMetadata(context, uri, angle)
+                        lastNameFlow.value = fileName
+                        statusFlow.value = resStatus
+                        if (resStatus == WorkshopStatus.SUCCESS) onFileCreated()
+                    }
+                }
+                MediaWorkshopOp.SPEED_050, MediaWorkshopOp.SPEED_075, MediaWorkshopOp.SPEED_125, MediaWorkshopOp.SPEED_150, MediaWorkshopOp.SPEED_200 -> {
+                    scope.launch {
+                        statusFlow.value = WorkshopStatus.PROCESSING
+                        val speed = when (op) {
+                            MediaWorkshopOp.SPEED_050 -> 0.5
+                            MediaWorkshopOp.SPEED_075 -> 0.75
+                            MediaWorkshopOp.SPEED_125 -> 1.25
+                            MediaWorkshopOp.SPEED_150 -> 1.5
+                            else -> 2.0
+                        }
+                        val (resStatus, fileName) = rotateVideoMetadata(context, uri, 0, speed)
+                        lastNameFlow.value = fileName
+                        statusFlow.value = resStatus
+                        if (resStatus == WorkshopStatus.SUCCESS) onFileCreated()
+                    }
+                }
+                MediaWorkshopOp.MIRROR_VIDEO, MediaWorkshopOp.COMPRESS_VIDEO -> {
+                    scope.launch {
+                        statusFlow.value = WorkshopStatus.PROCESSING
+                        val (resStatus, fileName) = mirrorVideoOpenGl(context, uri, compress = op == MediaWorkshopOp.COMPRESS_VIDEO)
                         lastNameFlow.value = fileName
                         statusFlow.value = resStatus
                         if (resStatus == WorkshopStatus.SUCCESS) onFileCreated()
@@ -142,6 +205,24 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
             override val coverDurationMs: StateFlow<Long> = coverDurationFlow.asStateFlow()
             override val coverPreview: StateFlow<ImageBitmap?> = coverPreviewFlow.asStateFlow()
 
+            override val trimVideo: StateFlow<RecordedVideo?> = trimFlow.asStateFlow()
+            override fun closeTrimEditor() { trimFlow.value = null }
+            override fun saveTrim(startMs: Long, endMs: Long) {
+                val video = trimFlow.value ?: return
+                if (statusFlow.value == WorkshopStatus.PROCESSING) return
+                if (startMs < 0L || endMs > video.durationMs || endMs - startMs < 500L) return
+                trimFlow.value = null
+                statusFlow.value = WorkshopStatus.PROCESSING
+                scope.launch {
+                    val ok = try { AndroidVideoTrimmer.trim(context, video, startMs, endMs) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { false }
+                    lastNameFlow.value = null
+                    statusFlow.value = if (ok) WorkshopStatus.SUCCESS else WorkshopStatus.ERROR
+                    if (ok) onFileCreated()
+                }
+            }
+
             override fun runOperation(op: MediaWorkshopOp) {
                 if (statusFlow.value == WorkshopStatus.PROCESSING) return
                 if (op == MediaWorkshopOp.MERGE_VIDEOS) {
@@ -149,7 +230,7 @@ actual fun rememberMediaWorkshop(onFileCreated: () -> Unit): MediaWorkshopContro
                     return
                 }
                 pendingOp = op
-                val mime = if (op == MediaWorkshopOp.GRAB_COVER || op == MediaWorkshopOp.MIRROR_VIDEO) {
+                val mime = if (op in setOf(MediaWorkshopOp.REPLACE_AUDIO, MediaWorkshopOp.SPEED_050, MediaWorkshopOp.SPEED_075, MediaWorkshopOp.SPEED_125, MediaWorkshopOp.SPEED_150, MediaWorkshopOp.SPEED_200, MediaWorkshopOp.COMPRESS_VIDEO, MediaWorkshopOp.TRIM_VIDEO, MediaWorkshopOp.GRAB_COVER, MediaWorkshopOp.MIRROR_VIDEO, MediaWorkshopOp.ROTATE_90, MediaWorkshopOp.ROTATE_180, MediaWorkshopOp.ROTATE_270)) {
                     "video/*"
                 } else {
                     "image/*"
@@ -342,7 +423,8 @@ private suspend fun mergeVideosZeroLoss(
 
 private suspend fun mirrorVideoOpenGl(
     context: Context,
-    sourceUri: Uri
+    sourceUri: Uri,
+    compress: Boolean = false
 ): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
     val videoExtractor = MediaExtractor()
     val audioExtractor = MediaExtractor()
@@ -381,9 +463,13 @@ private suspend fun mirrorVideoOpenGl(
 
         val rawW = vFmt.getInteger(MediaFormat.KEY_WIDTH)
         val rawH = vFmt.getInteger(MediaFormat.KEY_HEIGHT)
-        val width = (rawW / 16) * 16
-        val height = (rawH / 16) * 16
-        val bitrate = if (vFmt.containsKey(MediaFormat.KEY_BIT_RATE)) {
+        val scale = if (compress) minOf(1.0, 1280.0 / maxOf(rawW, rawH), 720.0 / minOf(rawW, rawH)) else 1.0
+        val width = ((rawW * scale).toInt() / 16 * 16).coerceAtLeast(16)
+        val height = ((rawH * scale).toInt() / 16 * 16).coerceAtLeast(16)
+        val bitrate = if (compress) {
+            val target = (width.toLong() * height * 2).coerceIn(150_000L, 2_000_000L).toInt()
+            if (vFmt.containsKey(MediaFormat.KEY_BIT_RATE)) minOf(target, (vFmt.getInteger(MediaFormat.KEY_BIT_RATE) / 2).coerceAtLeast(1)) else target
+        } else if (vFmt.containsKey(MediaFormat.KEY_BIT_RATE)) {
             vFmt.getInteger(MediaFormat.KEY_BIT_RATE).coerceIn(2_000_000, 8_000_000)
         } else 4_000_000
         val fps = if (vFmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
@@ -440,7 +526,7 @@ private suspend fun mirrorVideoOpenGl(
         }
         decoderSurface = Surface(surfaceTexture)
 
-        val program = createMirrorGlProgram(flipHorizontal = (rotation == 0 || rotation == 180))
+        val program = createMirrorGlProgram(flipHorizontal = (rotation == 0 || rotation == 180), mirror = !compress)
         val quadBuffer = createQuadBuffer()
 
         val inMime = vFmt.getString(MediaFormat.KEY_MIME)!!
@@ -537,10 +623,20 @@ private suspend fun mirrorVideoOpenGl(
 
         val finalOut = File(context.cacheDir, "mirror_av_${System.currentTimeMillis()}.mp4")
         val mergedAudioOk = muxVideoAndOriginalAudio(context, tempOut, sourceUri, rotation, finalOut)
+        if (compress && !mergedAudioOk) {
+            audioExtractor.setDataSource(context, sourceUri, null)
+            val hasAudio = (0 until audioExtractor.trackCount).any {
+                audioExtractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            }
+            if (hasAudio) {
+                finalOut.delete()
+                return@withContext WorkshopStatus.ERROR to null
+            }
+        }
         val resultFile = if (mergedAudioOk) finalOut else tempOut
 
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outName = "Mirrored_$timestamp.mp4"
+        val outName = if (compress) "Compressed_$timestamp.mp4" else "Mirrored_$timestamp.mp4"
         val saved = saveVideoFileToMovies(context, resultFile, outName)
         finalOut.delete()
         if (saved) WorkshopStatus.SUCCESS to outName else WorkshopStatus.ERROR to null
@@ -636,7 +732,7 @@ private fun muxVideoAndOriginalAudio(
     }
 }
 
-private fun createMirrorGlProgram(flipHorizontal: Boolean): Int {
+private fun createMirrorGlProgram(flipHorizontal: Boolean, mirror: Boolean = true): Int {
     val vs = """
         attribute vec4 aPos;
         attribute vec2 aTex;
@@ -644,7 +740,7 @@ private fun createMirrorGlProgram(flipHorizontal: Boolean): Int {
         varying vec2 vTex;
         void main() {
             gl_Position = aPos;
-            vec2 flipped = ${if (flipHorizontal) "vec2(1.0 - aTex.x, aTex.y)" else "vec2(aTex.x, 1.0 - aTex.y)"};
+            vec2 flipped = ${if (!mirror) "aTex" else if (flipHorizontal) "vec2(1.0 - aTex.x, aTex.y)" else "vec2(aTex.x, 1.0 - aTex.y)"};
             vTex = (uSTMatrix * vec4(flipped, 0.0, 1.0)).xy;
         }
     """.trimIndent()
@@ -852,6 +948,33 @@ private suspend fun executePhotoOp(
 
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
+        if (op.name.startsWith("PHOTO_")) {
+            try {
+                val result = transformPhoto(decoded, op)
+                try {
+                    val format = when (op) {
+                        MediaWorkshopOp.PHOTO_PNG -> Bitmap.CompressFormat.PNG
+                        MediaWorkshopOp.PHOTO_WEBP -> Bitmap.CompressFormat.WEBP
+                        else -> Bitmap.CompressFormat.JPEG
+                    }
+                    val extension = when (format) {
+                        Bitmap.CompressFormat.PNG -> "png"
+                        Bitmap.CompressFormat.WEBP -> "webp"
+                        else -> "jpg"
+                    }
+                    val quality = when (op) {
+                        MediaWorkshopOp.PHOTO_QUALITY_50 -> 50
+                        MediaWorkshopOp.PHOTO_QUALITY_90 -> 90
+                        else -> 95
+                    }
+                    val name = "CleanKit_${op.name}_${timestamp}_${java.util.UUID.randomUUID()}.$extension"
+                    return@withContext if (saveBitmapToPictures(context, result, name, quality, format))
+                        WorkshopStatus.SUCCESS to name else WorkshopStatus.ERROR to null
+                } finally {
+                    if (result !== decoded) result.recycle()
+                }
+            } finally { decoded.recycle() }
+        }
         val (outBitmap, outName, quality) = if (op == MediaWorkshopOp.COMPRESS_PHOTO) {
             val maxSide = 1600
             val biggest = maxOf(decoded.width, decoded.height)
@@ -881,17 +1004,62 @@ private suspend fun executePhotoOp(
     }
 }
 
+private fun transformPhoto(source: Bitmap, op: MediaWorkshopOp): Bitmap {
+    val angle = when (op) {
+        MediaWorkshopOp.PHOTO_ROTATE_90 -> 90f
+        MediaWorkshopOp.PHOTO_ROTATE_180 -> 180f
+        MediaWorkshopOp.PHOTO_ROTATE_270 -> 270f
+        else -> 0f
+    }
+    if (angle != 0f || op == MediaWorkshopOp.PHOTO_FLIP_H || op == MediaWorkshopOp.PHOTO_FLIP_V) {
+        val matrix = android.graphics.Matrix().apply {
+            if (angle != 0f) setRotate(angle)
+            else setScale(if (op == MediaWorkshopOp.PHOTO_FLIP_H) -1f else 1f,
+                if (op == MediaWorkshopOp.PHOTO_FLIP_V) -1f else 1f)
+        }
+        return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    }
+    val ratio = when (op) {
+        MediaWorkshopOp.PHOTO_CROP_SQUARE -> 1f
+        MediaWorkshopOp.PHOTO_CROP_43 -> 4f / 3f
+        MediaWorkshopOp.PHOTO_CROP_169 -> 16f / 9f
+        MediaWorkshopOp.PHOTO_CROP_916 -> 9f / 16f
+        else -> 0f
+    }
+    if (ratio > 0f) {
+        val w = minOf(source.width, (source.height * ratio).toInt().coerceAtLeast(1))
+        val h = minOf(source.height, (source.width / ratio).toInt().coerceAtLeast(1))
+        return Bitmap.createBitmap(source, (source.width - w) / 2, (source.height - h) / 2, w, h)
+    }
+    val limit = when (op) {
+        MediaWorkshopOp.PHOTO_RESIZE_1080 -> 1080
+        MediaWorkshopOp.PHOTO_RESIZE_2160 -> 2160
+        else -> 0
+    }
+    if (limit > 0 && maxOf(source.width, source.height) > limit) {
+        val scale = limit.toFloat() / maxOf(source.width, source.height)
+        return Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1),
+            (source.height * scale).toInt().coerceAtLeast(1), true)
+    }
+    return source
+}
+
 private fun saveBitmapToPictures(
     context: Context,
     bitmap: Bitmap,
     fileName: String,
-    quality: Int
+    quality: Int,
+    format: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG
 ): Boolean {
     return try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.MIME_TYPE, when (format) {
+                    Bitmap.CompressFormat.PNG -> "image/png"
+                    Bitmap.CompressFormat.WEBP -> "image/webp"
+                    else -> "image/jpeg"
+                })
                 put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/CleanKit")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
@@ -900,8 +1068,14 @@ private fun saveBitmapToPictures(
                 values
             ) ?: return false
 
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            try {
+                val saved = context.contentResolver.openOutputStream(uri)?.use { out ->
+                    bitmap.compress(format, quality, out)
+                } == true
+                if (!saved) { context.contentResolver.delete(uri, null, null); return false }
+            } catch (e: Exception) {
+                context.contentResolver.delete(uri, null, null)
+                throw e
             }
             val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
             context.contentResolver.update(uri, done, null, null)
@@ -911,12 +1085,150 @@ private fun saveBitmapToPictures(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
                 "CleanKit"
             ).apply { mkdirs() }
-            File(dir, fileName).outputStream().use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            val file = File(dir, fileName)
+            if (!file.outputStream().use { out -> bitmap.compress(format, quality, out) }) {
+                file.delete()
+                return false
             }
+            android.media.MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), null, null)
         }
         true
     } catch (_: Exception) {
         false
+    }
+}
+
+
+private suspend fun rotateVideoMetadata(context: Context, uri: Uri, angle: Int, speed: Double = 1.0): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
+    val temp = File.createTempFile("rotate_", ".mp4", context.cacheDir)
+    val extractor = MediaExtractor()
+    val metadata = MediaMetadataRetriever()
+    var muxer: MediaMuxer? = null
+    try {
+        metadata.setDataSource(context, uri)
+        val rotation = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+        extractor.setDataSource(context, uri, null)
+        val output = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        muxer = output
+        output.setOrientationHint(((rotation + angle) % 360 + 360) % 360)
+        val tracks = mutableMapOf<Int, Int>()
+        var hasVideo = false
+        var capacity = 1024 * 1024
+        for (i in 0 until extractor.trackCount) {
+            val format = extractor.getTrackFormat(i)
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+            if (!mime.startsWith("video/") && !mime.startsWith("audio/")) continue
+            if (speed != 1.0 && !mime.startsWith("video/")) continue
+            if (mime.startsWith("video/")) hasVideo = true
+            if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) capacity = maxOf(capacity, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+            tracks[i] = output.addTrack(format)
+            extractor.selectTrack(i)
+        }
+        check(hasVideo)
+        output.start()
+        val buffer = ByteBuffer.allocateDirect(capacity)
+        val info = MediaCodec.BufferInfo()
+        while (extractor.sampleTrackIndex >= 0) {
+            buffer.clear()
+            val size = extractor.readSampleData(buffer, 0)
+            if (size < 0) break
+            val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+            info.set(0, size, (extractor.sampleTime / speed).toLong(), flags)
+            output.writeSampleData(tracks.getValue(extractor.sampleTrackIndex), buffer, info)
+            extractor.advance()
+        }
+        output.stop()
+        output.release()
+        muxer = null
+        val name = if (speed == 1.0) "CleanRec_Rotate_${System.currentTimeMillis()}.mp4"
+        else "CleanRec_Speed_${speed}x_${System.currentTimeMillis()}.mp4"
+        if (saveVideoFileToMovies(context, temp, name)) WorkshopStatus.SUCCESS to name else WorkshopStatus.ERROR to null
+    } catch (_: Exception) {
+        WorkshopStatus.ERROR to null
+    } finally {
+        runCatching { muxer?.release() }
+        runCatching { extractor.release() }
+        runCatching { metadata.release() }
+        temp.delete()
+    }
+}
+
+
+private suspend fun replaceVideoAudio(context: Context, videoUri: Uri, audioUri: Uri): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
+    val video = MediaExtractor()
+    val audio = MediaExtractor()
+    val metadata = MediaMetadataRetriever()
+    var temp: File? = null
+    var muxer: MediaMuxer? = null
+    try {
+        video.setDataSource(context, videoUri, null)
+        audio.setDataSource(context, audioUri, null)
+        val vi = (0 until video.trackCount).first { video.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+        val ai = (0 until audio.trackCount).first { audio.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC }
+        val vf = video.getTrackFormat(vi)
+        val af = audio.getTrackFormat(ai)
+        metadata.setDataSource(context, videoUri)
+        val durationUs = if (vf.containsKey(MediaFormat.KEY_DURATION)) vf.getLong(MediaFormat.KEY_DURATION)
+            else (metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) * 1000L
+        check(durationUs > 0L)
+        val rotation = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+        val file = File.createTempFile("replace_audio_", ".mp4", context.cacheDir)
+        temp = file
+        val output = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        muxer = output
+        output.setOrientationHint(rotation)
+        val vt = output.addTrack(vf)
+        val at = output.addTrack(af)
+        video.selectTrack(vi)
+        audio.selectTrack(ai)
+        val videoStart = video.sampleTime
+        val audioStart = audio.sampleTime
+        check(videoStart >= 0 && audioStart >= 0)
+        output.start()
+        var buffer = ByteBuffer.allocateDirect(maxOf(1024 * 1024,
+            if (vf.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) vf.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0,
+            if (af.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) af.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0))
+        val info = MediaCodec.BufferInfo()
+        var videoCount = 0
+        var audioCount = 0
+        while (true) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val vp = if (video.sampleTrackIndex >= 0) video.sampleTime - videoStart else Long.MAX_VALUE
+            val ap = if (audio.sampleTrackIndex >= 0) audio.sampleTime - audioStart else Long.MAX_VALUE
+            if (vp == Long.MAX_VALUE && ap >= durationUs) break
+            val useVideo = vp != Long.MAX_VALUE && (vp <= ap || ap >= durationUs)
+            val source = if (useVideo) video else audio
+            val pts = if (useVideo) vp else ap
+            if (Build.VERSION.SDK_INT >= 28) {
+                val needed = source.sampleSize
+                check(needed in 1L..Int.MAX_VALUE.toLong())
+                if (needed > buffer.capacity()) buffer = ByteBuffer.allocateDirect(needed.toInt())
+            }
+            buffer.clear()
+            val size = source.readSampleData(buffer, 0)
+            check(size > 0 && size <= buffer.capacity())
+            check(source.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0)
+            val flags = if (source.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+            info.set(0, size, pts, flags)
+            output.writeSampleData(if (useVideo) vt else at, buffer, info)
+            if (useVideo) videoCount++ else audioCount++
+            source.advance()
+        }
+        check(videoCount > 0 && audioCount > 0)
+        output.stop()
+        output.release()
+        muxer = null
+        val name = "CleanRec_Audio_${System.currentTimeMillis()}.mp4"
+        if (saveVideoFileToMovies(context, file, name)) WorkshopStatus.SUCCESS to name else WorkshopStatus.ERROR to null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        WorkshopStatus.ERROR to null
+    } finally {
+        runCatching { muxer?.release() }
+        runCatching { video.release() }
+        runCatching { audio.release() }
+        runCatching { metadata.release() }
+        temp?.delete()
     }
 }

@@ -1,5 +1,10 @@
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +35,9 @@ fun RecorderScreen(
     var recordMic by rememberSaveable { mutableStateOf(true) }
     var recordInternal by rememberSaveable { mutableStateOf(true) }
     var qualityHeight by rememberSaveable { mutableStateOf(1080) }
+    var frameRate by rememberSaveable { mutableStateOf(30) }
+    var bitrateMbps by rememberSaveable { mutableStateOf(6) }
+    var delaySeconds by rememberSaveable { mutableStateOf(5) }
     var elapsedSeconds by remember { mutableStateOf(0) }
 
     LaunchedEffect(isRecording) {
@@ -54,6 +62,8 @@ fun RecorderScreen(
         "$mins:$secs"
     }
 
+    Box(Modifier.fillMaxSize()) {
+        DarkHexagonBackground(Modifier.matchParentSize())
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -94,7 +104,7 @@ fun RecorderScreen(
                                 recorder.stopRecording()
                             } else {
                                 recorder.startRecording(
-                                    RecordingConfig(recordMic, recordInternal, qualityHeight)
+                                    RecordingConfig(recordMic, recordInternal, qualityHeight, frameRate, bitrateMbps, delaySeconds)
                                 )
                             }
                         }
@@ -115,6 +125,9 @@ fun RecorderScreen(
                         onRecordInternalChange = { recordInternal = it },
                         qualityHeight = qualityHeight,
                         onQualityChange = { qualityHeight = it },
+                        frameRate = frameRate, onFrameRateChange = { frameRate = it },
+                        bitrateMbps = bitrateMbps, onBitrateChange = { bitrateMbps = it },
+                        delaySeconds = delaySeconds, onDelayChange = { delaySeconds = it },
                         strings = strings
                     )
                 }
@@ -125,13 +138,17 @@ fun RecorderScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 HeaderSection(isRecording = isRecording, strings = strings)
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(vertical = 16.dp)
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(CleanRecShapes.Card)
+                        .background(CleanRecColors.SurfaceDark)
+                        .border(1.dp, buttonColor.copy(alpha = 0.4f), CleanRecShapes.Card)
+                        .padding(vertical = 20.dp)
                 ) {
                     Text(
                         text = formattedTime,
@@ -150,7 +167,7 @@ fun RecorderScreen(
                                 recorder.stopRecording()
                             } else {
                                 recorder.startRecording(
-                                    RecordingConfig(recordMic, recordInternal, qualityHeight)
+                                    RecordingConfig(recordMic, recordInternal, qualityHeight, frameRate, bitrateMbps, delaySeconds)
                                 )
                             }
                         }
@@ -165,10 +182,14 @@ fun RecorderScreen(
                     onRecordInternalChange = { recordInternal = it },
                     qualityHeight = qualityHeight,
                     onQualityChange = { qualityHeight = it },
+                        frameRate = frameRate, onFrameRateChange = { frameRate = it },
+                        bitrateMbps = bitrateMbps, onBitrateChange = { bitrateMbps = it },
+                        delaySeconds = delaySeconds, onDelayChange = { delaySeconds = it },
                     strings = strings
                 )
             }
         }
+    }
     }
 }
 
@@ -177,23 +198,23 @@ private fun HeaderSection(
     isRecording: Boolean,
     strings: Map<String, String>
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = stringRes(strings, "app_name", "CleanKit"),
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = CleanRecColors.TextPrimary
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = if (isRecording) {
-                stringRes(strings, "status_recording", "Recording...")
-            } else {
-                stringRes(strings, "status_ready", "Ready")
-            },
-            fontSize = 13.sp,
-            color = if (isRecording) CleanRecColors.AccentRed else CleanRecColors.TextSecondary
-        )
+    Row(
+        Modifier.fillMaxWidth().clip(CleanRecShapes.Card)
+            .background(CleanRecColors.SurfaceDark)
+            .border(1.dp, CleanRecColors.AccentCyan.copy(alpha = 0.4f), CleanRecShapes.Card)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CleanToolIcon(CleanKitTool.SCREEN_RECORDER, CleanRecColors.AccentCyan, Modifier.size(36.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringRes(strings, "hub_screen_title", "Screen Recorder").uppercase(),
+                fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp, color = CleanRecColors.AccentCyan)
+            Text(if (isRecording) stringRes(strings, "status_recording", "Recording...")
+                else stringRes(strings, "status_ready", "Ready"), fontSize = 13.sp,
+                color = if (isRecording) CleanRecColors.AccentRed else CleanRecColors.TextSecondary)
+        }
     }
 }
 
@@ -211,20 +232,27 @@ private fun RecordButton(
             .border(2.dp, buttonColor.copy(alpha = 0.35f), CircleShape)
             .padding(10.dp)
             .clip(CircleShape)
-            .background(buttonColor)
+            .background(Brush.verticalGradient(listOf(buttonColor, buttonColor.copy(alpha = 0.72f))))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.size(28.dp)) {
+            if (isRecording) drawRect(CleanRecColors.BgDark, Offset(this.size.width * 0.15f, this.size.height * 0.15f), Size(this.size.width * 0.7f, this.size.height * 0.7f))
+            else drawCircle(CleanRecColors.BgDark, radius = this.size.minDimension * 0.38f)
+        }
         Text(
             text = if (isRecording) {
                 stringRes(strings, "action_stop", "STOP")
             } else {
                 stringRes(strings, "action_start", "START")
             },
-            fontSize = 20.sp,
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center,
             fontWeight = FontWeight.ExtraBold,
             color = CleanRecColors.BgDark
         )
+        }
     }
 }
 
@@ -237,6 +265,9 @@ private fun SettingsCard(
     onRecordInternalChange: (Boolean) -> Unit,
     qualityHeight: Int,
     onQualityChange: (Int) -> Unit,
+    frameRate: Int, onFrameRateChange: (Int) -> Unit,
+    bitrateMbps: Int, onBitrateChange: (Int) -> Unit,
+    delaySeconds: Int, onDelayChange: (Int) -> Unit,
     strings: Map<String, String>
 ) {
     Column(
@@ -244,6 +275,7 @@ private fun SettingsCard(
             .fillMaxWidth()
             .clip(CleanRecShapes.Dialog)
             .background(CleanRecColors.SurfaceDark)
+            .border(1.dp, CleanRecColors.AccentCyan.copy(alpha = 0.4f), CleanRecShapes.Dialog)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -296,6 +328,25 @@ private fun SettingsCard(
                         onClick = { if (!isRecording) onQualityChange(res) }
                     )
                 }
+            }
+        }
+        RecorderOptionRow(stringRes(strings, "rec_fps", "Frame rate (FPS)"), listOf(24, 30, 60), frameRate, !isRecording, onFrameRateChange)
+        RecorderOptionRow(stringRes(strings, "rec_bitrate", "Bitrate (Mbps)"), listOf(3, 6, 12), bitrateMbps, !isRecording, onBitrateChange)
+        RecorderOptionRow(stringRes(strings, "rec_delay", "Start delay (sec)"), listOf(0, 3, 5, 10), delaySeconds, !isRecording, onDelayChange)
+    }
+}
+
+@Composable
+private fun RecorderOptionRow(title: String, options: List<Int>, selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CleanRecColors.TextPrimary)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { option ->
+                CleanRecActionButton(text = option.toString(), modifier = Modifier.weight(1f),
+                    bgColor = if (option == selected) CleanRecColors.AccentCyan else CleanRecColors.BgDark,
+                    textColor = if (option == selected) CleanRecColors.BgDark else CleanRecColors.TextSecondary,
+                    shape = CleanRecShapes.Button, fontSize = 13.sp, paddingH = 6.dp, paddingV = 8.dp,
+                    onClick = { if (enabled) onSelect(option) })
             }
         }
     }

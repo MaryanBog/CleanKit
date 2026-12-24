@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +34,7 @@ fun VoiceRecorderScreen(
     strings: Map<String, String>
 ) {
     val isRecording by recorder.isRecording.collectAsState()
+    val isPaused by recorder.isPaused.collectAsState()
     val amplitude by recorder.amplitude.collectAsState()
     val elapsedSeconds by recorder.elapsedSeconds.collectAsState()
 
@@ -41,7 +44,7 @@ fun VoiceRecorderScreen(
     var useAutoGain by rememberSaveable { mutableStateOf(true) }
 
     val smoothAmp by animateFloatAsState(
-        targetValue = if (isRecording) amplitude else 0f,
+        targetValue = if (isRecording && !isPaused) amplitude else 0f,
         animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing)
     )
 
@@ -49,6 +52,8 @@ fun VoiceRecorderScreen(
         targetValue = if (isRecording) CleanRecColors.AccentRed else CleanRecColors.AccentSecondary
     )
 
+    Box(Modifier.fillMaxSize()) {
+        DarkHexagonBackground(Modifier.matchParentSize())
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -58,32 +63,27 @@ fun VoiceRecorderScreen(
                 vertical = CleanRecDimens.ScreenPaddingV
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.Top
     ) {
-        // 1. Заголовок и статус
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = stringRes(strings, "hub_voice_title", "Voice Recorder"),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = CleanRecColors.TextPrimary
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = if (isRecording) {
-                    stringRes(strings, "voice_status_rec", "Recording • Music/CleanKit (.m4a)")
-                } else {
-                    stringRes(strings, "voice_status_idle", "AAC 128 kbps • Screen-off ready")
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isRecording) CleanRecColors.AccentRed else CleanRecColors.TextSecondary
-            )
+        Row(
+            Modifier.fillMaxWidth().clip(CleanRecShapes.Card)
+                .background(CleanRecColors.SurfaceDark)
+                .border(1.dp, buttonColor.copy(alpha = 0.4f), CleanRecShapes.Card)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CleanToolIcon(CleanKitTool.VOICE_RECORDER, CleanRecColors.AccentSecondary, Modifier.size(36.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringRes(strings, "hub_voice_title", "Voice Recorder").uppercase(),
+                    fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp, color = CleanRecColors.AccentSecondary)
+                Text(if (isRecording) stringRes(strings, "voice_status_rec", "Recording")
+                    else stringRes(strings, "voice_status_idle", "AAC 128 kbps • Screen-off ready"),
+                    fontSize = 12.sp, color = if (isRecording) CleanRecColors.AccentRed else CleanRecColors.TextSecondary)
+            }
         }
-
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         // 2. Таймер и живой эквалайзер
         Surface(
@@ -99,7 +99,7 @@ fun VoiceRecorderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 24.dp, horizontal = 16.dp),
+                    .padding(vertical = 18.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -115,7 +115,7 @@ fun VoiceRecorderScreen(
 
                 VoiceWaveformBars(
                     amplitude = smoothAmp,
-                    isRecording = isRecording
+                    isRecording = isRecording && !isPaused
                 )
             }
         }
@@ -126,7 +126,8 @@ fun VoiceRecorderScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = CleanRecColors.SurfaceDark,
-            shape = CleanRecShapes.Card
+            shape = CleanRecShapes.Card,
+            border = BorderStroke(1.dp, CleanRecColors.AccentSecondary.copy(alpha = 0.3f))
         ) {
             Column(
                 modifier = Modifier
@@ -185,12 +186,11 @@ fun VoiceRecorderScreen(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(84.dp)
+                    .size(104.dp)
+                    .border(2.dp, buttonColor.copy(alpha = 0.35f), CircleShape)
+                    .padding(10.dp)
                     .clip(CircleShape)
-                    .background(buttonColor.copy(alpha = 0.2f))
-                    .padding(8.dp)
-                    .clip(CircleShape)
-                    .background(buttonColor)
+                    .background(Brush.verticalGradient(listOf(buttonColor, buttonColor.copy(alpha = 0.72f))))
                     .clickable {
                         if (isRecording) {
                             recorder.stopRecording()
@@ -222,6 +222,13 @@ fun VoiceRecorderScreen(
                 }
             }
 
+            if (isRecording) {
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material.Button(onClick = { recorder.togglePause() }) {
+                    Text(if (isPaused) stringRes(strings, "voice_resume", "Resume")
+                        else stringRes(strings, "voice_pause", "Pause"))
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
@@ -238,6 +245,7 @@ fun VoiceRecorderScreen(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -252,7 +260,7 @@ private fun VoiceWaveformBars(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (i in 0 until barCount) {
@@ -267,7 +275,7 @@ private fun VoiceWaveformBars(
 
             Box(
                 modifier = Modifier
-                    .width(5.dp)
+                    .weight(1f)
                     .height(dynamicHeight.dp)
                     .clip(CleanRecShapes.Pill)
                     .background(

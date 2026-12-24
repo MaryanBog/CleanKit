@@ -14,13 +14,13 @@ internal object RecordNotificationHelper {
 
     private const val CHANNEL_ID = "cleanrec_recording_channel_v2"
 
-    fun buildNotification(context: Context, isWaiting: Boolean): Notification {
+    fun buildNotification(context: Context, isWaiting: Boolean, delaySeconds: Int = 5): Notification {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val strings = loadNotifStrings()
 
         val channelName = strings["notif_channel_name"] ?: "CleanKit Screen Recording"
         val title = if (isWaiting) {
-            strings["notif_wait_title"] ?: "CleanKit: Starting in 5s..."
+            (strings["notif_wait_title"] ?: "CleanKit: Starting in 5s...").replace("5", delaySeconds.toString())
         } else {
             strings["notif_rec_title"] ?: "CleanKit: Recording screen"
         }
