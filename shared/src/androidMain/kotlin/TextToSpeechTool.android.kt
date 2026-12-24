@@ -1,6 +1,12 @@
 import java.nio.ByteOrder
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.speech.tts.TextToSpeech
+import androidx.compose.material.AlertDialog
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
+import androidx.compose.ui.graphics.Color
 import android.media.MediaPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
@@ -44,6 +50,31 @@ import java.util.UUID
 actual fun rememberTextToSpeechController(): TextToSpeechController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var missingVoices by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var setupFailed by remember { mutableStateOf(false) }
+    val russian = androidx.compose.ui.text.intl.Locale.current.language == "ru"
+    if (missingVoices.isNotEmpty() || setupFailed) {
+        val names = missingVoices.sorted().joinToString(", ") { if (it == "ru") (if (russian) "русский" else "Russian") else (if (russian) "английский" else "English") }
+        AlertDialog(
+            onDismissRequest = { missingVoices = emptySet(); setupFailed = false },
+            title = { Text(if (russian) "Требуется установка голоса" else "Voice installation required") },
+            text = { Text(if (setupFailed) {
+                if (russian) "Откройте настройки Android → Синтез речи и установите голос вручную." else "Open Android text-to-speech settings and install the voice manually."
+            } else if (russian) "Отсутствует офлайн-голос: $names.\n\nЧто нужно делать:\n1. Нажмите «Установить голос».\n2. Выберите язык и скачайте голос.\n3. Вернитесь в CleanKit и повторите озвучивание." else "Missing offline voice: $names.\n\nWhat to do:\n1. Tap Install voice.\n2. Select the language and download the voice.\n3. Return to CleanKit and try again.") },
+            confirmButton = { TextButton(onClick = {
+                missingVoices = emptySet(); setupFailed = false
+                val engine = android.provider.Settings.Secure.getString(context.contentResolver, "tts_default_synth")
+                val install = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
+                    if (!engine.isNullOrBlank()) setPackage(engine)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (runCatching { context.startActivity(install) }.isFailure &&
+                    runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) setupFailed = true
+            }) { Text(if (russian) "Установить голос" else "Install voice", color = TtsCoral) } },
+            dismissButton = { TextButton(onClick = { missingVoices = emptySet(); setupFailed = false }) { Text(if (russian) "Отмена" else "Cancel") } },
+            backgroundColor = Color(0xFF20232D), contentColor = Color.White
+        )
+    }
 
     val isReadyFlow = remember { MutableStateFlow(true) }
     val isSpeakingFlow = remember { MutableStateFlow(false) }
@@ -130,7 +161,7 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
                     val wav = File(context.cacheDir, "preview_${UUID.randomUUID()}.wav")
                     try {
                         withContext(Dispatchers.IO) {
-                            EmbeddedVoiceEngine.synthesize(context, config.text.trim(), config.speechRate, wav, config.sentencePauseMs)
+                            SystemVoiceEngine.synthesize(context, config.text.trim(), config.speechRate, wav, config.sentencePauseMs)
                         }
                         val mp = MediaPlayer()
                         player = mp
@@ -144,6 +175,10 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
                         }
                         mp.prepare()
                         mp.start()
+                    } catch (e: MissingOfflineVoice) {
+                        isSpeakingFlow.value = false
+                        saveStateFlow.value = TtsSaveState.IDLE
+                        missingVoices = e.languages
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -164,12 +199,15 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
                     val wav = File(context.cacheDir, "tts_${UUID.randomUUID()}.wav")
                     try {
                         withContext(Dispatchers.IO) {
-                            EmbeddedVoiceEngine.synthesize(context, config.text.trim(), config.speechRate, wav, config.sentencePauseMs)
+                            SystemVoiceEngine.synthesize(context, config.text.trim(), config.speechRate, wav, config.sentencePauseMs)
                         }
                         val ok = if (videoUri != null) dubWavFileToVideoUri(context, wav, videoUri)
                             else moveTempWavToMediaStore(context, wav)
                         saveStateFlow.value = if (!ok) TtsSaveState.ERROR else if (videoUri != null) TtsSaveState.SUCCESS_VIDEO else TtsSaveState.SUCCESS
                         if (ok) onSaved()
+                    } catch (e: MissingOfflineVoice) {
+                        saveStateFlow.value = TtsSaveState.IDLE
+                        missingVoices = e.languages
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { saveStateFlow.value = TtsSaveState.ERROR }
                     finally { wav.delete() }

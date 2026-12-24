@@ -30,7 +30,6 @@ kotlin {
         }
         val androidMain by getting {
             dependencies {
-                compileOnly(files(rootProject.file("androidApp/libs/sherpa-onnx-static-link-onnxruntime-1.12.7.aar")))
                 api("androidx.activity:activity-compose:1.7.2")
                 api("androidx.appcompat:appcompat:1.6.1")
                 api("androidx.core:core-ktx:1.10.1")

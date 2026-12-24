@@ -99,7 +99,7 @@
     <string name="tts_preview">PREVIEW</string>
     <string name="tts_saving">SAVING...</string>
     <string name="tts_save">SAVE .WAV</string>
-    <string name="tts_not_ready">Offline voice engine unavailable</string>
+    <string name="tts_not_ready">Install an offline voice in Android text-to-speech settings</string>
     <string name="tts_saved_ok">Saved to Music/CleanKit (.wav)</string>
     <string name="tts_saved_err">Failed to synthesize audio file</string>
     <string name="tts_guide_step1_title">1. Paste your script</string>

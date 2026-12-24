@@ -9,7 +9,6 @@ kotlin {
         val androidMain by getting {
             dependencies {
                 implementation(project(":shared"))
-                implementation(files("libs/sherpa-onnx-static-link-onnxruntime-1.12.7.aar"))
             }
         }
     }

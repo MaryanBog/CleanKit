@@ -288,11 +288,11 @@ fun TextToSpeechScreen(
                         }
 
                         Column {
-                            Text("${stringRes(strings, "tts_sentence_pause", "Sentence pause")}: $pauseMs ms", color = CleanRecColors.TextPrimary, fontSize = 12.sp)
+                            Text("${stringRes(strings, "tts_sentence_pause", "Sentence pause")}: $pauseMs ${if (strings["tts_sentence_pause"] == "Пауза между предложениями") "мс" else "ms"}", color = CleanRecColors.TextPrimary, fontSize = 12.sp)
                             Slider(value = pauseMs.toFloat(), onValueChange = { pauseMs = (it / 100).toInt() * 100 },
                                 valueRange = 0f..1000f, steps = 9,
                                 enabled = !isSpeaking && saveState != TtsSaveState.SAVING,
-                                colors = SliderDefaults.colors(thumbColor = TtsCoral, activeTrackColor = TtsCoral))
+                                colors = SliderDefaults.colors(thumbColor = TtsCoral, activeTrackColor = TtsCoral, inactiveTrackColor = CleanRecColors.BgDark))
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
