@@ -1,3 +1,4 @@
+import java.nio.ByteOrder
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -109,11 +110,6 @@ actual fun rememberTextToSpeechController(): TextToSpeechController {
             val engine = TextToSpeech(context.applicationContext) { status ->
                 val ok = (status == TextToSpeech.SUCCESS)
                 isReadyFlow.value = ok
-                if (ok) {
-                    ttsHolder[0]?.let { tts ->
-                        voiceCountFlow.value = findVoicesForLocale(tts, Locale("ru", "RU")).size
-                    }
-                }
             }
 
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -342,7 +338,6 @@ private fun findVoicesForLocale(tts: TextToSpeech, locale: Locale): List<Voice> 
         allVoices
             .filter { v ->
                 v.locale.language.equals(locale.language, ignoreCase = true) &&
-                    !v.isNetworkConnectionRequired &&
                     (v.features == null || !v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
             }
             .sortedBy { it.name }
@@ -500,61 +495,91 @@ private suspend fun dubWavFileToVideoUri(
 }
 
 private fun encodeWavToAacM4a(wavFile: File, outM4a: File): Boolean {
-    val extractor = MediaExtractor()
-    return try {
-        extractor.setDataSource(wavFile.absolutePath)
-        var pcmTrack = -1
-        var inFormat: MediaFormat? = null
-        for (i in 0 until extractor.trackCount) {
-            val fmt = extractor.getTrackFormat(i)
-            val mime = fmt.getString(MediaFormat.KEY_MIME) ?: ""
-            if (mime.startsWith("audio/")) {
-                pcmTrack = i
-                inFormat = fmt
-                break
-            }
+    if (!wavFile.exists() || wavFile.length() <= 44) return false
+    val bytes = wavFile.readBytes()
+    if (bytes.size < 12) return false
+    if (String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF") return false
+    if (String(bytes, 8, 4, Charsets.US_ASCII) != "WAVE") return false
+
+    fun le16(b: ByteArray, o: Int): Int =
+        (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
+    fun le32(b: ByteArray, o: Int): Int =
+        (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8) or
+            ((b[o + 2].toInt() and 0xFF) shl 16) or ((b[o + 3].toInt() and 0xFF) shl 24)
+
+    var sampleRate = 0
+    var channels = 0
+    var bitsPerSample = 0
+    var audioFormat = 0
+    var dataStart = -1
+    var dataLen = 0
+
+    var pos = 12
+    while (pos + 8 <= bytes.size) {
+        val id = String(bytes, pos, 4, Charsets.US_ASCII)
+        val size = le32(bytes, pos + 4)
+        val body = pos + 8
+        if (size < 0 || body + size > bytes.size) break
+        if (id == "fmt ") {
+            audioFormat = le16(bytes, body)
+            channels = le16(bytes, body + 2)
+            sampleRate = le32(bytes, body + 4)
+            bitsPerSample = le16(bytes, body + 14)
+        } else if (id == "data") {
+            dataStart = body
+            dataLen = size
         }
-        if (pcmTrack < 0 || inFormat == null) return false
+        pos = body + size + (size % 2)
+    }
 
-        val sampleRate = inFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        val channelCount = inFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        extractor.selectTrack(pcmTrack)
+    if (sampleRate <= 0 || channels <= 0 || bitsPerSample != 16 || audioFormat != 1) return false
+    if (dataStart < 0 || dataLen <= 0) return false
 
-        val aacFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channelCount).apply {
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
-            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 65536)
-        }
+    val pcm = ByteBuffer.wrap(bytes, dataStart, dataLen).order(ByteOrder.LITTLE_ENDIAN)
 
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-            configure(aacFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            start()
-        }
+    val aacFormat = MediaFormat.createAudioFormat(
+        MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels
+    ).apply {
+        setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+        setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+        setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 65536)
+    }
+    val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+        configure(aacFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        start()
+    }
+    val muxer = MediaMuxer(outM4a.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    var muxerTrack = -1
+    var muxerStarted = false
+    val info = MediaCodec.BufferInfo()
+    var sawInputEos = false
+    var sawOutputEos = false
+    var ptsUs = 0L
+    val bytesPerFrame = channels * 2
+    val samplesPerBuffer = 1024
+    val bytesPerBuffer = samplesPerBuffer * bytesPerFrame
 
-        val muxer = MediaMuxer(outM4a.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        var muxerTrack = -1
-        var muxerStarted = false
-
-        val info = MediaCodec.BufferInfo()
-        var sawInputEos = false
-        var sawOutputEos = false
-
+    try {
         while (!sawOutputEos) {
             if (!sawInputEos) {
                 val inIdx = encoder.dequeueInputBuffer(10_000L)
                 if (inIdx >= 0) {
                     val inBuf = encoder.getInputBuffer(inIdx)!!
-                    val size = extractor.readSampleData(inBuf, 0)
-                    if (size < 0) {
-                        encoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        sawInputEos = true
+                    inBuf.clear()
+                    val remaining = pcm.remaining()
+                    val toRead = minOf(inBuf.remaining(), remaining, bytesPerBuffer)
+                    if (toRead > 0) {
+                        val chunk = ByteArray(toRead)
+                        pcm.get(chunk, 0, toRead)
+                        inBuf.put(chunk, 0, toRead)
+                        encoder.queueInputBuffer(inIdx, 0, toRead, ptsUs, 0)
+                        ptsUs += ((toRead / bytesPerFrame).toLong() * 1_000_000L) / sampleRate
                     } else {
-                        encoder.queueInputBuffer(inIdx, 0, size, extractor.sampleTime, 0)
-                        extractor.advance()
+                        encoder.queueInputBuffer(inIdx, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        sawInputEos = true
                     }
                 }
             }
-
             val outIdx = encoder.dequeueOutputBuffer(info, 10_000L)
             if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 muxerTrack = muxer.addTrack(encoder.outputFormat)
@@ -562,29 +587,26 @@ private fun encodeWavToAacM4a(wavFile: File, outM4a: File): Boolean {
                 muxerStarted = true
             } else if (outIdx >= 0) {
                 val outBuf = encoder.getOutputBuffer(outIdx)
-                if (outBuf != null && info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxerStarted) {
+                if (outBuf != null && info.size > 0 &&
+                    (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxerStarted) {
                     outBuf.position(info.offset)
                     outBuf.limit(info.offset + info.size)
                     muxer.writeSampleData(muxerTrack, outBuf, info)
                 }
                 encoder.releaseOutputBuffer(outIdx, false)
-                if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                    sawOutputEos = true
-                }
+                if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) sawOutputEos = true
             }
         }
-
-        encoder.stop()
-        encoder.release()
-        if (muxerStarted) muxer.stop()
-        muxer.release()
-        true
-    } catch (_: Exception) {
-        false
     } finally {
-        runCatching { extractor.release() }
+        runCatching { encoder.stop() }
+        runCatching { encoder.release() }
+        if (muxerStarted) runCatching { muxer.stop() }
+        runCatching { muxer.release() }
     }
+    return muxerStarted && outM4a.exists() && outM4a.length() > 0
 }
+
+
 
 private fun saveVideoFileToMediaStore(context: Context, sourceFile: File, fileName: String): Boolean {
     return try {

@@ -48,6 +48,7 @@ fun TextToSpeechScreen(
 
     var scriptText by rememberSaveable { mutableStateOf("") }
     var voiceIndex by rememberSaveable { mutableStateOf(0) }
+    var showTtsDialog by remember { mutableStateOf(false) }
     var speed by rememberSaveable { mutableStateOf(1.1f) }
     var pitch by rememberSaveable { mutableStateOf(1.0f) }
 
@@ -182,20 +183,22 @@ fun TextToSpeechScreen(
                                 }
                             }
 
-                            if (voiceCount > 1) {
-                                val currentNum = (voiceIndex % voiceCount) + 1
-                                CleanRecActionButton(
-                                    text = "${stringRes(strings, "tts_voice_label", "Voice")} $currentNum/$voiceCount",
-                                    bgColor = TtsCoral.copy(alpha = 0.18f),
-                                    textColor = TtsCoral,
-                                    fontSize = 11.sp,
-                                    paddingH = 8.dp,
-                                    paddingV = 6.dp,
-                                    onClick = {
+                            val currentNum = if (voiceCount > 0) (voiceIndex % voiceCount) + 1 else 0
+                            CleanRecActionButton(
+                                text = "${stringRes(strings, "tts_voice_label", "Voice")} $currentNum/${if (voiceCount > 0) voiceCount else 1}",
+                                bgColor = TtsCoral.copy(alpha = 0.18f),
+                                textColor = TtsCoral,
+                                fontSize = 11.sp,
+                                paddingH = 8.dp,
+                                paddingV = 6.dp,
+                                onClick = {
+                                    if (voiceCount > 0) {
                                         voiceIndex = (voiceIndex + 1) % voiceCount
+                                    } else {
+                                        showTtsDialog = true
                                     }
-                                )
-                            }
+                                }
+                            )
                         }
 
                         if (targetVideoUri != null) {
@@ -429,5 +432,35 @@ fun TextToSpeechScreen(
             ttsController = tts,
             refreshTrigger = saveState
         )
+    }
+    if (showTtsDialog) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showTtsDialog = false }) {
+            androidx.compose.material.Card(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                backgroundColor = androidx.compose.ui.graphics.Color(0xFF2A2A2A)
+            ) {
+                androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.padding(16.dp)) {
+                    androidx.compose.material.Text(
+                        text = "No voices installed",
+                        color = TtsCoral,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                    androidx.compose.material.Text(
+                        text = "Please install Google Text-to-Speech voices in your Android settings.",
+                        color = TtsCoral,
+                        modifier = androidx.compose.ui.Modifier.padding(vertical = 8.dp)
+                    )
+                    CleanRecActionButton(
+                        text = "Open Settings",
+                        bgColor = TtsCoral,
+                        textColor = androidx.compose.ui.graphics.Color.White,
+                        onClick = {
+                            showTtsDialog = false
+                            tts.openTtsSettings()
+                        }
+                    )
+                }
+            }
+        }
     }
 }
