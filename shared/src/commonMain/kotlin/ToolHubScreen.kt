@@ -24,6 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.material.LocalTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +65,7 @@ fun ToolHubScreen(
             id = CleanKitTool.SCREEN_RECORDER,
             badge = "REC • 1080P",
             title = stringRes(strings, "hub_screen_title", "Screen Recorder"),
-            description = stringRes(strings, "hub_screen_desc", "Capture screen & internal audio with trimmer"),
+            description = stringRes(strings, "hub_screen_card_desc", "Screen and audio recording, FPS and quality"),
             buttonText = openLabel,
             accentColor = CleanRecColors.AccentCyan
         ),
@@ -69,7 +73,7 @@ fun ToolHubScreen(
             id = CleanKitTool.VOICE_RECORDER,
             badge = "MIC • DSP",
             title = stringRes(strings, "hub_voice_title", "Voice Recorder"),
-            description = stringRes(strings, "hub_voice_desc", "Hardware noise suppression & gain control"),
+            description = stringRes(strings, "hub_voice_card_desc", "Voice recording, pause, trim and DSP"),
             buttonText = openLabel,
             accentColor = CleanRecColors.AccentSecondary
         ),
@@ -77,7 +81,7 @@ fun ToolHubScreen(
             id = CleanKitTool.AUDIO_EXTRACTOR,
             badge = "M4A • ZERO LOSS",
             title = stringRes(strings, "hub_extract_title", "Audio Toolkit"),
-            description = stringRes(strings, "hub_extract_desc", "Extract audio track from video without re-encoding"),
+            description = stringRes(strings, "hub_extract_card_desc", "Extract, trim, merge and convert audio"),
             buttonText = openLabel,
             accentColor = Color(0xFF2EE59D)
         ),
@@ -85,7 +89,7 @@ fun ToolHubScreen(
             id = CleanKitTool.TEXT_TO_SPEECH,
             badge = "TTS • OFFLINE",
             title = stringRes(strings, "hub_tts_title", "Offline Voiceover"),
-            description = stringRes(strings, "hub_tts_desc", "Turn text scripts into narrator audio files offline"),
+            description = stringRes(strings, "hub_tts_card_desc", "Offline system voices, WAV and video dubbing"),
             buttonText = openLabel,
             accentColor = TtsCoral
         ),
@@ -93,7 +97,7 @@ fun ToolHubScreen(
             id = CleanKitTool.VIDEO_TOOLKIT,
             badge = "MP4 • TOOLS",
             title = stringRes(strings, "hub_video_title", "Video Toolkit"),
-            description = stringRes(strings, "hub_video_desc", "Grab covers, merge, mirror and adjust video audio"),
+            description = stringRes(strings, "hub_video_card_desc", "Trim, compress, rotate and edit video audio"),
             buttonText = openLabel,
             accentColor = VideoToolkitAmber
         ),
@@ -101,7 +105,7 @@ fun ToolHubScreen(
             id = CleanKitTool.PHOTO_TOOLKIT,
             badge = "JPG • TOOLS",
             title = stringRes(strings, "hub_photo_title", "Photo Toolkit"),
-            description = stringRes(strings, "hub_photo_desc", "Clean metadata and compress photos"),
+            description = stringRes(strings, "hub_photo_card_desc", "Crop, rotate, resize and convert photos"),
             buttonText = openLabel,
             accentColor = WorkshopBlue
         )
@@ -256,16 +260,34 @@ private fun ToolTableCard(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = item.title.uppercase(),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = CleanRecColors.TextPrimary
-                )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val title = item.title.uppercase()
+                    val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
+                    val measurer = rememberTextMeasurer()
+                    val baseStyle = LocalTextStyle.current.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    val fittedSize = (14 downTo 8).firstOrNull { size ->
+                        !measurer.measure(
+                            text = title,
+                            style = baseStyle.copy(fontSize = size.sp),
+                            softWrap = false,
+                            maxLines = 1,
+                            constraints = Constraints(maxWidth = widthPx)
+                        ).hasVisualOverflow
+                    } ?: 8
+                    Text(
+                        text = title,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = baseStyle.copy(fontSize = fittedSize.sp),
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = CleanRecColors.TextPrimary
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(6.dp))
 

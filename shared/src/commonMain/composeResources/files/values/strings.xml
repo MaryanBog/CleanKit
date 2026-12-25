@@ -61,6 +61,12 @@
     <string name="notif_rec_body">Tap Stop to finish and save the video</string>
     <string name="notif_action_stop">Stop</string>
     <string name="hub_subtitle">SELECT A NATIVE TOOL</string>
+    <string name="hub_screen_card_desc">Screen and audio recording, FPS and quality</string>
+    <string name="hub_voice_card_desc">Voice recording, pause, trim and DSP</string>
+    <string name="hub_extract_card_desc">Extract, trim, merge and convert audio</string>
+    <string name="hub_tts_card_desc">Offline system voices, WAV and video dubbing</string>
+    <string name="hub_video_card_desc">Trim, compress, rotate and edit video audio</string>
+    <string name="hub_photo_card_desc">Crop, rotate, resize and convert photos</string>
     <string name="hub_back">Hub</string>
     <string name="hub_open">OPEN</string>
     <string name="hub_soon">SOON</string>

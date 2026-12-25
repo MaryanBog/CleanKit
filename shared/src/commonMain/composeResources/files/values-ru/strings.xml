@@ -61,6 +61,12 @@
     <string name="notif_rec_body">Нажмите «Стоп», чтобы завершить и сохранить видео</string>
     <string name="notif_action_stop">Стоп</string>
     <string name="hub_subtitle">ВЫБЕРИТЕ ИНСТРУМЕНТ</string>
+    <string name="hub_screen_card_desc">Запись экрана и звука, FPS и качество</string>
+    <string name="hub_voice_card_desc">Запись голоса, пауза, обрезка и DSP</string>
+    <string name="hub_extract_card_desc">Извлечение, обрезка и объединение аудио</string>
+    <string name="hub_tts_card_desc">Системные голоса офлайн, WAV и озвучка видео</string>
+    <string name="hub_video_card_desc">Обрезка, сжатие, поворот и звук видео</string>
+    <string name="hub_photo_card_desc">Обрезка, поворот, размер и форматы фото</string>
     <string name="hub_back">Хаб</string>
     <string name="hub_open">ОТКРЫТЬ</string>
     <string name="hub_soon">СКОРО</string>
