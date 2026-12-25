@@ -40,6 +40,7 @@ fun MediaWorkshopScreen(
     onSwitchToGallery: () -> Unit
 ) {
     val accent = if (isPhoto) WorkshopBlue else VideoToolkitAmber
+    var videoTool by remember(isPhoto, selectedTab) { mutableStateOf(0) }
     var audioRefresh by remember { mutableStateOf(0) }
     val videoAudio = rememberAudioExtractor(onSuccess = {
         audioRefresh++
@@ -102,7 +103,7 @@ fun MediaWorkshopScreen(
             )
 
             Text(
-                text = if (isPhoto) stringRes(strings, "hub_photo_desc", "Clean metadata and compress photos") else stringRes(strings, "hub_video_desc", "Grab covers, merge, mirror and adjust video audio"),
+                text = if (isPhoto) stringRes(strings, "hub_photo_desc", "Photo editing") else stringRes(strings, "hub_video_desc", "Grab covers, merge, mirror and adjust video audio"),
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 color = CleanRecColors.TextSecondary
@@ -169,121 +170,54 @@ fun MediaWorkshopScreen(
             Spacer(modifier = Modifier.height(2.dp))
 
             if (!isPhoto) {
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • AAC",
-                title = stringRes(strings, "ws_replace_audio_title", "Replace audio"),
-                description = stringRes(strings, "ws_replace_audio_desc", "Choose video, then AAC/M4A audio. Original sound is removed."),
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.REPLACE_AUDIO) }
+            val tools = listOf(
+                stringRes(strings, "trim_title", "Trim video") to stringRes(strings, "vt_trim_desc", "Choose a fragment"),
+                stringRes(strings, "ws_speed_title", "Video speed") to stringRes(strings, "vt_speed_desc", "Slow down or speed up"),
+                stringRes(strings, "vt_rotate", "Rotate and mirror") to stringRes(strings, "vt_rotate_desc", "Change video orientation"),
+                stringRes(strings, "vt_audio", "Manage audio") to stringRes(strings, "vt_audio_desc", "Replace, remove or lower sound"),
+                stringRes(strings, "ws_merge_title", "Merge videos") to stringRes(strings, "vt_merge_desc", "Join multiple clips"),
+                stringRes(strings, "ws_cover_title", "Cover frame") to stringRes(strings, "vt_cover_desc", "Save a frame as an image"),
+                stringRes(strings, "ws_video_compress_title", "Compress video") to stringRes(strings, "vt_compress_desc", "Reduce file size")
             )
-            for ((speed, operation) in listOf(
-                "0.5" to MediaWorkshopOp.SPEED_050,
-                "0.75" to MediaWorkshopOp.SPEED_075,
-                "1.25" to MediaWorkshopOp.SPEED_125,
-                "1.5" to MediaWorkshopOp.SPEED_150,
-                "2" to MediaWorkshopOp.SPEED_200
-            )) {
-                WorkshopToolRow(
-                    accent = accent,
-                    badge = "MP4 • $speed×",
-                    title = "${stringRes(strings, "ws_speed_title", "Video speed")} $speed×",
-                    description = stringRes(strings, "ws_speed_desc", "Export without sound; original is kept"),
-                    buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                    enabled = !isBusy,
-                    onClick = { workshop.runOperation(operation) }
+            if (videoTool == 0) {
+                tools.forEachIndexed { index, tool ->
+                    WorkshopToolRow("", tool.first, tool.second,
+                        stringRes(strings, "hub_open", "OPEN"), !isBusy,
+                        { videoTool = index + 1 }, accent)
+                }
+            } else {
+                CleanRecActionButton(
+                    text = stringRes(strings, "vt_back", "Back to tools"),
+                    bgColor = accent, textColor = CleanRecColors.BgDark,
+                    modifier = Modifier.fillMaxWidth(), onClick = { videoTool = 0 }
                 )
+                Text(tools[videoTool - 1].first, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                val actions: List<Triple<String, String, () -> Unit>> = when (videoTool) {
+                    1 -> listOf(Triple(tools[0].first, tools[0].second, { workshop.runOperation(MediaWorkshopOp.TRIM_VIDEO) }))
+                    2 -> listOf("0.5" to MediaWorkshopOp.SPEED_050, "0.75" to MediaWorkshopOp.SPEED_075,
+                        "1.25" to MediaWorkshopOp.SPEED_125, "1.5" to MediaWorkshopOp.SPEED_150,
+                        "2" to MediaWorkshopOp.SPEED_200).map { (speed, op) ->
+                        Triple("$speed×", stringRes(strings, "ws_speed_desc", "Change video and audio speed; original is kept"), { workshop.runOperation(op) })
+                    }
+                    3 -> listOf(
+                        Triple("90°", "", { workshop.runOperation(MediaWorkshopOp.ROTATE_90) }),
+                        Triple("180°", "", { workshop.runOperation(MediaWorkshopOp.ROTATE_180) }),
+                        Triple("270°", "", { workshop.runOperation(MediaWorkshopOp.ROTATE_270) }),
+                        Triple(stringRes(strings, "ws_mirror_title", "Mirror video"), "", { workshop.runOperation(MediaWorkshopOp.MIRROR_VIDEO) }))
+                    4 -> listOf(
+                        Triple(stringRes(strings, "ws_replace_audio_title", "Replace audio"), stringRes(strings, "ws_replace_audio_desc", "Choose video, then audio"), { workshop.runOperation(MediaWorkshopOp.REPLACE_AUDIO) }),
+                        Triple(stringRes(strings, "extract_btn_mute", "Remove audio"), "", { videoAudio.pickAndMuteVideo() }),
+                        Triple(stringRes(strings, "extract_btn_quiet", "Lower audio to 15%"), "", { videoAudio.pickAndQuietVideo() }))
+                    5 -> listOf(Triple(tools[4].first, tools[4].second, { workshop.runOperation(MediaWorkshopOp.MERGE_VIDEOS) }))
+                    6 -> listOf(Triple(tools[5].first, tools[5].second, { workshop.runOperation(MediaWorkshopOp.GRAB_COVER) }))
+                    else -> listOf(Triple(tools[6].first, stringRes(strings, "ws_video_compress_desc", "Reduce resolution and bitrate"), { workshop.runOperation(MediaWorkshopOp.COMPRESS_VIDEO) }))
+                }
+                actions.forEach { (title, description, action) ->
+                    WorkshopToolRow("", title, description,
+                        if (videoTool == 5) stringRes(strings, "ws_btn_clips", "CLIPS") else stringRes(strings, "ws_btn_video", "VIDEO"),
+                        !isBusy, action, accent)
+                }
             }
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • 720p",
-                title = stringRes(strings, "ws_video_compress_title", "Compress video"),
-                description = stringRes(strings, "ws_video_compress_desc", "Reduce resolution and bitrate; keep original audio"),
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.COMPRESS_VIDEO) }
-            )
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • TRIM",
-                title = stringRes(strings, "trim_title", "Trim video"),
-                description = "",
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.TRIM_VIDEO) }
-            )
-            for ((angle, operation) in listOf(90 to MediaWorkshopOp.ROTATE_90, 180 to MediaWorkshopOp.ROTATE_180, 270 to MediaWorkshopOp.ROTATE_270)) {
-                WorkshopToolRow(
-                    accent = accent,
-                    badge = "MP4 • $angle°",
-                    title = "↻ $angle°",
-                    description = "",
-                    buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                    enabled = !isBusy,
-                    onClick = { workshop.runOperation(operation) }
-                )
-            }
-            WorkshopToolRow(
-                accent = accent,
-                badge = "JPG • COVER",
-                title = stringRes(strings, "ws_cover_title", "Cover Frame Grabber"),
-                description = stringRes(
-                    strings,
-                    "ws_cover_desc",
-                    "Scrub to any frame in a video and save a full-res cover"
-                ),
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.GRAB_COVER) }
-            )
-
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • MERGE",
-                title = stringRes(strings, "ws_merge_title", "Merge Video Clips"),
-                description = stringRes(
-                    strings,
-                    "ws_merge_desc",
-                    "Pick 2 or more clips and join them into one .mp4 without quality loss"
-                ),
-                buttonText = stringRes(strings, "ws_btn_clips", "CLIPS"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.MERGE_VIDEOS) }
-            )
-
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • FLIP",
-                title = stringRes(strings, "ws_mirror_title", "Mirror Video"),
-                description = stringRes(
-                    strings,
-                    "ws_mirror_desc",
-                    "Flip selfie-camera videos horizontally so text reads normally"
-                ),
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.MIRROR_VIDEO) }
-            )
-
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • MUTE",
-                title = stringRes(strings, "extract_btn_mute", "REMOVE AUDIO FROM VIDEO"),
-                description = stringRes(strings, "video_mute_desc", "Remove the entire audio track from a video"),
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { videoAudio.pickAndMuteVideo() }
-            )
-            WorkshopToolRow(
-                accent = accent,
-                badge = "MP4 • 15%",
-                title = stringRes(strings, "extract_btn_quiet", "LOWER VIDEO AUDIO TO 15%"),
-                description = stringRes(strings, "video_quiet_desc", "Reduce the volume of the entire audio track to 15%"),
-                buttonText = stringRes(strings, "ws_btn_video", "VIDEO"),
-                enabled = !isBusy,
-                onClick = { videoAudio.pickAndQuietVideo() }
-            )
             val audioMessage = when (audioStatus) {
                 ExtractStatus.EXTRACTING -> stringRes(strings, "ws_working", "Processing...")
                 ExtractStatus.SUCCESS_MUTED -> stringRes(strings, "extract_muted_done", "Muted video saved")
@@ -294,33 +228,6 @@ fun MediaWorkshopScreen(
             }
             if (audioMessage != null) Text(audioMessage, color = accent, fontSize = 12.sp)
             } else {
-            WorkshopToolRow(
-                accent = accent,
-                badge = "EXIF • CLEAN",
-                title = stringRes(strings, "ws_exif_title", "Clean Photo Metadata"),
-                description = stringRes(
-                    strings,
-                    "ws_exif_desc",
-                    "Remove hidden GPS location, camera model & date tags"
-                ),
-                buttonText = stringRes(strings, "ws_btn_photo", "PHOTO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.CLEAN_PHOTO_EXIF) }
-            )
-
-            WorkshopToolRow(
-                accent = accent,
-                badge = "JPG • LITE",
-                title = stringRes(strings, "ws_compress_title", "Compress Photo"),
-                description = stringRes(
-                    strings,
-                    "ws_compress_desc",
-                    "Shrink heavy camera photos for fast sharing without visible loss"
-                ),
-                buttonText = stringRes(strings, "ws_btn_photo", "PHOTO"),
-                enabled = !isBusy,
-                onClick = { workshop.runOperation(MediaWorkshopOp.COMPRESS_PHOTO) }
-            )
             val photoActions = listOf(
                 MediaWorkshopOp.PHOTO_ROTATE_90 to stringRes(strings, "ws_photo_rotate_90", "Rotate 90°"),
                 MediaWorkshopOp.PHOTO_ROTATE_180 to stringRes(strings, "ws_photo_rotate_180", "Rotate 180°"),
@@ -339,13 +246,41 @@ fun MediaWorkshopScreen(
                 MediaWorkshopOp.PHOTO_QUALITY_50 to stringRes(strings, "ws_photo_quality_50", "JPEG quality 50%"),
                 MediaWorkshopOp.PHOTO_QUALITY_90 to stringRes(strings, "ws_photo_quality_90", "JPEG quality 90%")
             )
-            photoActions.forEach { (operation, label) ->
-                WorkshopToolRow(
-                    accent = accent, badge = "PHOTO", title = label,
-                    description = stringRes(strings, "ws_photo_new_desc", "Save a new image; original stays unchanged"),
-                    buttonText = stringRes(strings, "ws_btn_photo", "PHOTO"),
-                    enabled = !isBusy, onClick = { workshop.runOperation(operation) }
+            val tools = listOf(
+                stringRes(strings, "ws_exif_title", "Clean Photo Metadata") to listOf(MediaWorkshopOp.CLEAN_PHOTO_EXIF),
+                stringRes(strings, "ws_compress_title", "Compress Photo") to listOf(MediaWorkshopOp.COMPRESS_PHOTO, MediaWorkshopOp.PHOTO_QUALITY_50, MediaWorkshopOp.PHOTO_QUALITY_90),
+                stringRes(strings, "pt_rotate", "Rotate and mirror") to photoActions.take(5).map { it.first },
+                stringRes(strings, "pt_crop", "Crop photo") to photoActions.drop(5).take(4).map { it.first },
+                stringRes(strings, "pt_resize", "Resize photo") to photoActions.drop(9).take(2).map { it.first },
+                stringRes(strings, "pt_format", "Convert format") to photoActions.drop(11).take(3).map { it.first }
+            )
+            val labels = photoActions.toMap() + mapOf(
+                MediaWorkshopOp.CLEAN_PHOTO_EXIF to tools[0].first,
+                MediaWorkshopOp.COMPRESS_PHOTO to tools[1].first
+            )
+            if (videoTool == 0) {
+                tools.forEachIndexed { index, tool ->
+                    WorkshopToolRow("", tool.first, "", stringRes(strings, "hub_open", "OPEN"),
+                        !isBusy, { videoTool = index + 1 }, accent)
+                }
+            } else {
+                CleanRecActionButton(
+                    text = stringRes(strings, "vt_back", "Back to tools"),
+                    bgColor = accent, textColor = CleanRecColors.BgDark,
+                    modifier = Modifier.fillMaxWidth(), onClick = { videoTool = 0 }
                 )
+                val tool = tools[videoTool - 1]
+                Text(tool.first, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                tool.second.forEach { operation ->
+                    val description = when (operation) {
+                        MediaWorkshopOp.CLEAN_PHOTO_EXIF -> stringRes(strings, "ws_exif_desc", "Remove hidden GPS location, camera model & date tags")
+                        MediaWorkshopOp.COMPRESS_PHOTO -> stringRes(strings, "ws_compress_desc", "Shrink heavy camera photos")
+                        else -> ""
+                    }
+                    WorkshopToolRow("", labels.getValue(operation), description,
+                        stringRes(strings, "ws_btn_photo", "PHOTO"), !isBusy,
+                        { workshop.runOperation(operation) }, accent)
+                }
             }
             }
         }
@@ -396,7 +331,7 @@ private fun WorkshopToolRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
+                    if (badge.isNotEmpty()) Box(
                         modifier = Modifier
                             .clip(CleanRecShapes.Small)
                             .background(accent.copy(alpha = 0.16f))
@@ -420,7 +355,7 @@ private fun WorkshopToolRow(
                     )
                 }
 
-                Text(
+                if (description.isNotBlank()) Text(
                     text = description,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,

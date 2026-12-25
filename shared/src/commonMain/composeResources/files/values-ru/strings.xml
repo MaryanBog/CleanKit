@@ -48,7 +48,7 @@
     <string name="lang_label">RU</string>
     <string name="guide_title">Как пользоваться</string>
     <string name="guide_step1_title">1. Начните запись</string>
-    <string name="guide_step1_desc">Нажмите СТАРТ и разрешите захват. Запись начнётся после выбранной задержки.</string>
+    <string name="guide_step1_desc">Нажмите СТАРТ и разрешите захват. Запись начнётся через 3 секунды.</string>
     <string name="guide_step2_title">2. Остановите запись</string>
     <string name="guide_step2_desc">Опустите шторку уведомлений сверху и нажмите «Стоп».</string>
     <string name="guide_step3_title">3. Обрежьте лишнее</string>
@@ -61,7 +61,7 @@
     <string name="notif_rec_body">Нажмите «Стоп», чтобы завершить и сохранить видео</string>
     <string name="notif_action_stop">Стоп</string>
     <string name="hub_subtitle">ВЫБЕРИТЕ ИНСТРУМЕНТ</string>
-    <string name="hub_screen_card_desc">Запись экрана и звука, FPS и качество</string>
+    <string name="hub_screen_card_desc">Запись экрана и звука</string>
     <string name="hub_voice_card_desc">Запись голоса, пауза, обрезка и DSP</string>
     <string name="hub_extract_card_desc">Извлечение, обрезка и объединение аудио</string>
     <string name="hub_tts_card_desc">Системные голоса офлайн, WAV и озвучка видео</string>
@@ -75,7 +75,7 @@
     <string name="hub_voice_title">Умный диктофон</string>
     <string name="hub_voice_desc">Аппаратное шумоподавление и автогромкость</string>
     <string name="hub_extract_title">Аудиоинструменты</string>
-    <string name="hub_extract_desc">Извлечение звука из видео</string>
+    <string name="hub_extract_desc">Обработка и конвертация аудио</string>
     <string name="voice_status_rec">Идёт запись • Music/CleanKit (.m4a)</string>
     <string name="voice_status_idle">AAC 128 кбит/с • Работает при выключенном экране</string>
     <string name="voice_dsp_header">АППАРАТНЫЕ ФИЛЬТРЫ ЧИПА (DSP)</string>
@@ -111,7 +111,7 @@
     <string name="voice_tab_gallery">Мои записи</string>
     <string name="hub_tts_title">Озвучка текста</string>
     <string name="hub_tts_desc">Озвучивание сценария голосом диктора в .wav без интернета</string>
-    <string name="tts_subtitle">Автоопределение языка, запись .wav и наложение озвучки на видео офлайн</string>
+    <string name="tts_subtitle">Преобразование текста в речь без интернета</string>
     <string name="tts_sentence_pause">Пауза между предложениями</string>
     <string name="tts_paste">Вставить</string>
     <string name="tts_clear">Очистить</string>
@@ -119,7 +119,7 @@
     <string name="tts_speed">Скорость речи</string>
     <string name="tts_preview">ПРОСЛУШАТЬ</string>
     <string name="tts_saving">СОХРАНЕНИЕ...</string>
-    <string name="tts_save">СОХРАНИТЬ .WAV</string>
+    <string name="tts_save">СОХРАНИТЬ АУДИО</string>
     <string name="tts_not_ready">Установите офлайн-голос в настройках синтеза речи Android</string>
     <string name="tts_saved_ok">Сохранено в Music/CleanKit (.wav)</string>
     <string name="tts_saved_err">Не удалось создать аудиофайл</string>
@@ -139,8 +139,6 @@
     <string name="ws_cover_desc">Вытаскивает чёткий кадр из видео в полном разрешении в Pictures/CleanKit</string>
     <string name="ws_mute_title">Убрать звук из видео</string>
     <string name="ws_mute_desc">Делает немой .mp4 за долю секунды без потери качества картинки</string>
-    <string name="ws_speed_title">Скорость видео</string>
-    <string name="ws_speed_desc">Замедление и ускорение роликов без потери качества</string>
     <string name="ws_exif_title">Очистка метаданных фото</string>
     <string name="ws_exif_desc">Удаляет скрытые GPS-координаты, модель камеры и дату съёмки из фото</string>
     <string name="ws_btn_video">ВЫБРАТЬ ВИДЕО</string>
@@ -155,8 +153,8 @@
     <string name="ws_tab_files">Готовые файлы</string>
     <string name="ws_compress_title">Сжать фото</string>
     <string name="ws_compress_desc">Уменьшает тяжёлые фото с камеры для быстрой отправки без потери чёткости</string>
-    <string name="tts_fit_video">Под видео</string>
-    <string name="tts_dub_video">ОЗВУЧИТЬ ВИДЕО</string>
+    <string name="tts_fit_video">Выбрать видео</string>
+    <string name="tts_dub_video">СОХРАНИТЬ ВИДЕО</string>
     <string name="tts_dubbed_ok">Озвученное видео сохранено в Movies/CleanRec!</string>
     <string name="tts_to_video">+ Видео</string>
     <string name="filter_all">Все</string>
@@ -170,7 +168,7 @@
     <string name="ws_merge_title">Склеить клипы в один</string>
     <string name="ws_merge_desc">Выберите 2 или больше видео — CleanKit объединит их в один .mp4 без потери качества</string>
     <string name="ws_speed_title">Скорость видео</string>
-    <string name="ws_speed_desc">Экспорт без звука; оригинал сохраняется</string>
+    <string name="ws_speed_desc">Изменение скорости видео и звука; оригинал сохраняется</string>
     <string name="ws_replace_audio_title">Заменить звук</string>
     <string name="ws_replace_audio_desc">Выберите видео, затем аудио AAC/M4A. Исходный звук удаляется; длинное аудио обрезается по длительности видео.</string>
     <string name="ws_video_compress_title">Сжать видео</string>
@@ -179,9 +177,9 @@
     <string name="ws_mirror_desc">Исправляет зеркальный текст с фронтальной камеры одним нажатием</string>
     <string name="ws_btn_clips">КЛИПЫ</string>
     <string name="hub_video_title">Видеоинструменты</string>
-    <string name="hub_video_desc">Обложки, объединение, отражение и звук видео</string>
+    <string name="hub_video_desc">Редактирование видео без интернета</string>
     <string name="hub_photo_title">Фотоинструменты</string>
-    <string name="hub_photo_desc">Очистка метаданных и сжатие фото</string>
+    <string name="hub_photo_desc">Обработка фотографий</string>
     <string name="video_mute_desc">Удалить всю звуковую дорожку видео</string>
     <string name="video_quiet_desc">Снизить громкость всей звуковой дорожки до 15%</string>
     <string name="rec_fps">Частота кадров (FPS)</string>
@@ -189,4 +187,18 @@
     <string name="rec_delay">Задержка старта (сек)</string>
     <string name="voice_pause">Пауза</string>
     <string name="voice_resume">Продолжить</string>
+    <string name="vt_trim_desc">Выбрать нужный фрагмент</string>
+    <string name="vt_speed_desc">Замедлить или ускорить видео</string>
+    <string name="vt_rotate">Поворот и отражение</string>
+    <string name="vt_rotate_desc">Изменить ориентацию видео</string>
+    <string name="vt_audio">Управление звуком</string>
+    <string name="vt_audio_desc">Заменить, удалить или приглушить звук</string>
+    <string name="vt_merge_desc">Соединить несколько клипов</string>
+    <string name="vt_cover_desc">Сохранить кадр как изображение</string>
+    <string name="vt_compress_desc">Уменьшить размер файла</string>
+    <string name="vt_back">Назад к инструментам</string>
+    <string name="pt_rotate">Поворот и отражение</string>
+    <string name="pt_crop">Обрезка фото</string>
+    <string name="pt_resize">Размер фото</string>
+    <string name="pt_format">Конвертация формата</string>
 </resources>

@@ -314,7 +314,7 @@ private fun DspToggleRow(
                     color = CleanRecColors.TextPrimary
                 )
 
-                val badgeColor = if (isHardwareSupported) Color(0xFF2EE59D) else CleanRecColors.AccentCyan
+                val badgeColor = if (isHardwareSupported) Color(0xFF2EE59D) else CleanRecColors.AccentSecondary
                 val badgeText = if (isHardwareSupported) {
                     stringRes(strings, "voice_hw_ready", "HW READY")
                 } else {

@@ -1,58 +1,177 @@
-# CleanKit v2.2.1 — Native Android Utilities Hub (KMP + Compose Multiplatform)
+# CleanKit v3.0.0 — Native Android Utilities Hub
 
-**CleanKit** is an 100% offline hub of six native Android utilities — built with zero ads, zero subscriptions, no watermarks, and no data collection. Powered by Kotlin Multiplatform and Compose Multiplatform using Android native APIs and Sherpa-ONNX.
+**CleanKit** is a privacy-focused Android multimedia toolkit featuring six native utilities in one application. Built with Kotlin Multiplatform, Compose Multiplatform, and native Android APIs.
 
-## Six Native Tools on One Table
+No ads. No subscriptions. No watermarks. No tracking.
 
-1. **Screen Recorder (`REC • 1080P`)** — Screen capture with internal system audio (`AudioPlaybackCapture`), microphone, 5-second countdown, and built-in Zero-Loss Video Trimmer (`Movies/CleanRec`).
-2. **Voice Recorder (`MIC • DSP`)** — Screen-off background AAC (`.m4a`) recording with hardware `NoiseSuppressor` & `AutomaticGainControl` (plus software DSP fallback), live waveform visualizer, and built-in player (`Music/CleanKit`).
-3. **Audio Toolkit** — Extract audio tracks from video into `.m4a`.
-4. **Offline Voiceover (`TTS • OFFLINE`)** — Auto-detects script language (`EN / RU`), synthesizes clean narrator audio (`.wav`), or **automatically matches speech speed to any video clip and dubs it (`.mp4`) in 1 tap** without video re-encoding.
-5. **Video Toolkit (`MEDIA • TOOLS`)** — Full-screen frame-accurate video cover grabber (`-1s / -0.1s / +0.1s / +1s`), multi-clip video merger (`Merged_...mp4`), horizontal video mirror (`Mirrored_...mp4`), remove video audio or lower its volume to 15%.
-6. **Photo Toolkit** — Photo EXIF/GPS privacy cleaner and JPEG photo compressor (`Pictures/CleanKit`).
+**Version:** 3.0.0  
+**Build:** 14
 
-### Additional Highlights
-* **Unified Media Gallery:** Browse, filter (`All / Video / Audio / Photo`), play, trim, dub, preview, and share all created files directly inside any tool's **Created Files** tab.
-* **Clean File Naming:** Self-explanatory, concise filenames (`Screen_`, `Dubbed_`, `Trim_`, `Muted_`, `Quiet_`, `Merged_`, `Mirrored_`, `Voice_`, `Audio_`, `Voiceover_`, `Cover_`, `CleanPhoto_`, `LitePhoto_`).
+## Six Native Tools
+
+### 1. Screen Recorder
+
+- Screen recording with internal system audio and microphone.
+- Simplified recording controls.
+- Recording countdown and notification controls.
+- Local video storage.
+
+### 2. Voice Recorder
+
+- AAC/M4A voice recording.
+- Background recording with the screen turned off.
+- Pause and resume.
+- Noise suppression and automatic gain control.
+- Live audio waveform.
+- Built-in audio playback and trimming.
+
+### 3. Audio Toolkit
+
+- Extract audio from video.
+- Trim audio recordings.
+- Merge audio files.
+- Edit and convert audio.
+- Save and manage processed audio files.
+
+### 4. Offline Voiceover
+
+- English and Russian text-to-speech.
+- Android system TTS integration.
+- Export narration as WAV audio.
+- Automatically adjust narration duration to match a video.
+- Add narration to video clips.
+
+Offline speech synthesis requires compatible voices installed on the device. Voice availability depends on the Android TTS engine.
+
+### 5. Video Toolkit
+
+- Video trimming.
+- Playback speed adjustment with audio processing.
+- Video rotation and mirroring.
+- Audio removal, replacement, and volume reduction.
+- Multiple video clip merging.
+- Video frame extraction.
+- Video compression.
+
+### 6. Photo Toolkit
+
+- EXIF and GPS metadata removal.
+- Automatic photo compression.
+- JPEG quality adjustment: 50% and 90%.
+- Rotation: 90°, 180°, and 270°.
+- Horizontal and vertical flipping.
+- Cropping: 1:1, 4:3, 16:9, and 9:16.
+- Resizing: 1080 and 2160 pixels.
+- JPEG, PNG, and WebP conversion.
+- EXIF orientation normalization.
+
+## Additional Features
+
+- Redesigned interface with consistent controls and individual module colors.
+- Customizable home screen with module visibility settings.
+- Unified media gallery.
+- Video, audio, and photo filters.
+- Local file playback, preview, sharing, and deletion.
+- English and Russian interface languages.
+- Local multimedia processing.
+
+## What's New in Version 3.0.0
+
+- Redesigned all six utility modules.
+- Expanded audio and video editing capabilities.
+- Added pause and resume to voice recording.
+- Introduced an expanded Photo Toolkit.
+- Improved video speed processing.
+- Improved photo orientation handling.
+- Reworked navigation and application settings.
+- Updated English and Russian localization.
+- Improved stability and media file handling.
+- Added automated functional and UI tests.
+
+## Quality Assurance
+
+Version 3.0.0 successfully passed 92 Android instrumentation tests on Android 17 (API 37).
+
+| Module | Functional Tests | UI Tests | Total |
+|---|---:|---:|---:|
+| Video Toolkit | 31 | 10 | 41 |
+| Photo Toolkit | 30 | 21 | 51 |
+| **Total** | **61** | **31** | **92** |
+
+- Passed: 92
+- Failed: 0
+- Skipped: 0
+- Debug build: successful
+- Application installation: successful
+
+Full manual verification across all modules and Android versions is not yet complete.
+
+## Technology
+
+- Kotlin Multiplatform
+- Compose Multiplatform
+- Android Native APIs
+- Android MediaCodec
+- Android MediaExtractor
+- Android MediaMuxer
+- Android MediaStore
+- Android Text-to-Speech
+
+## Google Play Store Listing
+
+**App Name:** CleanKit: Recorder & Tools
+
+**Short Description:**
+
+Screen and voice recorder, audio, video, photo tools and offline voiceover.
+
+**Full Description:**
+
+CleanKit brings six powerful Android multimedia utilities together in one clean, privacy-focused application.
+
+Record your screen, capture voice memos, edit audio, process videos, create voiceovers, and enhance photographs — without ads, subscriptions, or watermarks.
+
+**SCREEN RECORDER**
+
+Record your screen with internal system audio and microphone using simple recording controls.
+
+**VOICE RECORDER**
+
+Capture voice recordings with pause and resume, background recording, noise suppression, automatic gain control, and built-in playback.
+
+**AUDIO TOOLKIT**
+
+Extract, trim, merge, edit, and convert audio files directly on your device.
+
+**OFFLINE VOICEOVER**
+
+Turn English or Russian text into narration, export WAV audio, or add voiceovers to videos using compatible Android system voices.
+
+**VIDEO TOOLKIT**
+
+Trim, compress, rotate, mirror, merge, and adjust video speed. Extract frames, remove or replace audio, and reduce audio volume.
+
+**PHOTO TOOLKIT**
+
+Remove private EXIF and GPS metadata, compress photos, rotate, flip, crop, resize, and convert images between JPEG, PNG, and WebP.
+
+**WHY CLEANKIT?**
+
+- Six multimedia utilities in one application.
+- No ads, subscriptions, or watermarks.
+- Local multimedia processing.
+- Customizable home screen.
+- Unified media gallery.
+- English and Russian language support.
+
+Offline voiceover requires compatible voices installed on your device.
+
+## Official Links
+
+- Website: https://lockrion.com/cleankit/
+- GitHub: https://github.com/MaryanBog/CleanKit
+- Releases: https://github.com/MaryanBog/CleanKit/releases
 
 ---
 
-## Google Play Store Listing (English)
-
-* **App Name:** `CleanKit: Recorder & Tools`
-* **Short Description:** `Offline toolkit: screen & voice recorder, TTS video dubbing, merger & EXIF cleaner.`
-* **Full Description:**
-
-CleanKit is an 100% offline toolbox of native Android utilities — with zero ads, zero subscriptions, no watermarks, and no tracking.
-
-Six essential tools on one clean table:
-
-1. SCREEN RECORDER (1080p)
-• Record your screen with internal system audio, microphone, or both.
-• 5-second countdown with live timer and Stop button in the notification shade.
-• Built-in Zero-Loss Video Trimmer — cut clips instantly without re-encoding.
-
-2. SMART VOICE RECORDER (DSP & Screen-Off)
-• Record clear voice memos in AAC (.m4a) even when your screen is locked.
-• Uses hardware Noise Suppressor & Automatic Gain Control (with smart software DSP fallback).
-• Live voice waveform and built-in audio player with true pause/resume.
-
-3. AUDIO TOOLKIT
-• Extract original audio tracks from any video file into .m4a in a split second without quality loss.
-
-4. OFFLINE VOICEOVER & AUTO-DUBBING (TTS)
-• Type or paste your script — CleanKit auto-detects English or Russian.
-• Tap "Fit Video" to automatically adjust speech speed to your video length and dub the clip (.mp4) with zero video quality loss, or export standalone .wav audio.
-
-5. VIDEO TOOLKIT
-• Remove the entire video audio track or lower its volume to 15%.
-• Full-screen frame-by-frame scrubber (-1s / -0.1s / +0.1s / +1s) to grab full-resolution .jpg thumbnails from any video.
-• Merge 2 or more video clips into one .mp4 without quality loss.
-• Mirror selfie-camera videos horizontally in one tap.
-• Strip hidden GPS location, camera model, and EXIF metadata before sharing photos, or compress heavy camera images.
-
-Why CleanKit?
-• No internet permission — your files never leave your phone.
-• Bundled offline voices and native Android media tools.
-• Unified Media Gallery with instant All / Video / Audio / Photo filters.
-• Instant language switcher (English, Русский).
+Developed by **Lockrion — Independent Digital Product Studio**.

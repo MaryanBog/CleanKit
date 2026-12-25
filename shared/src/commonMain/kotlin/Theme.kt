@@ -67,9 +67,11 @@ private val CleanRecMaterialShapes = Shapes(
 )
 
 @Composable
-fun CleanRecTheme(content: @Composable () -> Unit) {
+fun CleanRecTheme(accent: Color = CleanRecColors.AccentCyan, content: @Composable () -> Unit) {
     MaterialTheme(
-        colors = CleanRecDarkPalette,
+        colors = CleanRecDarkPalette.copy(primary = accent, secondary = accent,
+            onPrimary = if (accent == CleanRecColors.AccentSecondary) CleanRecColors.TextPrimary else CleanRecColors.BgDark,
+            onSecondary = if (accent == CleanRecColors.AccentSecondary) CleanRecColors.TextPrimary else CleanRecColors.BgDark),
         shapes = CleanRecMaterialShapes,
         content = content
     )

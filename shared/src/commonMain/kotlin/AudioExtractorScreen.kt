@@ -7,6 +7,7 @@ import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.Button
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
@@ -28,6 +29,9 @@ fun AudioExtractorScreen(
     onSwitchToFiles: () -> Unit
 ) {
     var refreshCount by remember { mutableStateOf(0) }
+    var operation by remember { mutableStateOf(0) }
+    val ru = stringRes(strings, "hub_extract_title", "Audio Toolkit").contains("Аудио", ignoreCase = true)
+    fun tr(en: String, russian: String) = if (ru) russian else en
 
     val extractor = rememberAudioExtractor(
         onSuccess = {
@@ -79,48 +83,18 @@ fun AudioExtractorScreen(
                         color = CleanRecColors.TextPrimary
                     )
 
-                    Text(
-                        text = stringRes(
-                            strings,
-                            "extract_subtitle",
-                            "Extract audio from video into .m4a"
-                        ),
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center,
-                        color = CleanRecColors.TextSecondary
-                    )
-
-                    Box(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(CleanRecShapes.Button)
-                            .background(Brush.verticalGradient(listOf(
-                                ExtractorGreen.copy(alpha = if (isBusy) 0.35f else 1f),
-                                ExtractorGreen.copy(alpha = if (isBusy) 0.25f else 0.72f)
-                            )))
-                            .clickable(enabled = !isBusy) { extractor.pickAndExtractVideo() }
-                            .padding(horizontal = 12.dp, vertical = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (isBusy) {
-                                CircularProgressIndicator(Modifier.size(20.dp), color = ExtractorGreen, strokeWidth = 2.dp)
-                            } else {
-                                CleanToolIcon(CleanKitTool.AUDIO_EXTRACTOR, CleanRecColors.BgDark, Modifier.size(22.dp))
-                            }
-                            Text(
-                                text = if (isBusy) stringRes(strings, "extract_working", "PROCESSING...")
-                                    else stringRes(strings, "extract_btn_pick", "EXTRACT AUDIO (.M4A)"),
-                                color = if (isBusy) CleanRecColors.TextPrimary else CleanRecColors.BgDark,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
+                    if (operation == 0) {
+                        listOf(tr("Extract audio from video", "Извлечь звук из видео"), tr("Trim audio", "Обрезать аудио"), tr("Join audio", "Объединить аудио"), tr("Adjust volume", "Изменить громкость"), tr("Convert to WAV", "Конвертировать в WAV")).forEachIndexed { index, label ->
+                            androidx.compose.material.OutlinedButton(onClick = { operation = index + 1 }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                         }
+                    } else if (operation == 1) {
+                        androidx.compose.material.OutlinedButton(onClick = { operation = 0 }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) { Text(tr("Back to tools", "К инструментам")) }
+                        Text(tr("Extract audio from video", "Извлечь звук из видео"), color = CleanRecColors.TextPrimary)
+                        Button(onClick = { extractor.pickAndExtractVideo() }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) { Text(tr("Select video", "Выбрать видео")) }
+                        if (isBusy) CircularProgressIndicator(color = ExtractorGreen)
+                    } else {
+                        AudioEditingPanel(strings, isBusy, operation - 1, repository, { operation = 0 }) { refreshCount++; operation = 0; onSwitchToFiles() }
                     }
-
-                    AudioEditingPanel(strings, isBusy) { refreshCount++; onSwitchToFiles() }
 
                     val statusMessage = when (status) {
                         ExtractStatus.SUCCESS -> stringRes(strings, "extract_done", "Saved to Music/CleanKit (.m4a)")
@@ -154,7 +128,8 @@ fun AudioExtractorScreen(
             activeTextColor = CleanRecColors.BgDark,
             strings = strings,
             voiceRepository = repository,
-            refreshTrigger = refreshCount
+            refreshTrigger = refreshCount,
+            lockFilter = true
         )
     }
     }

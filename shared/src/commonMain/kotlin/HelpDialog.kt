@@ -46,7 +46,7 @@ fun HelpDialog(
                 CleanKitTool.VOICE_RECORDER -> {
                     GuideStepItem(
                         badge = "DSP",
-                        badgeColor = CleanRecColors.AccentSecondary,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "voice_guide_step1_title", "1. Enable chip filters"),
                         desc = stringRes(
                             strings,
@@ -56,7 +56,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "LOCK",
-                        badgeColor = CleanRecColors.AccentCyan,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "voice_guide_step2_title", "2. Record with screen off"),
                         desc = stringRes(
                             strings,
@@ -66,7 +66,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "M4A",
-                        badgeColor = Color(0xFF2EE59D),
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "voice_guide_step3_title", "3. Stop & save"),
                         desc = stringRes(
                             strings,
@@ -79,7 +79,7 @@ fun HelpDialog(
                 CleanKitTool.AUDIO_EXTRACTOR -> {
                     GuideStepItem(
                         badge = "PICK",
-                        badgeColor = Color(0xFF2EE59D),
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "extract_guide_step1_title", "1. Select a video"),
                         desc = stringRes(
                             strings,
@@ -89,7 +89,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "COPY",
-                        badgeColor = CleanRecColors.AccentCyan,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "extract_guide_step2_title", "2. Zero-loss extraction"),
                         desc = stringRes(
                             strings,
@@ -99,7 +99,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "PLAY",
-                        badgeColor = CleanRecColors.AccentSecondary,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "extract_guide_step3_title", "3. Listen & Share"),
                         desc = stringRes(
                             strings,
@@ -112,7 +112,7 @@ fun HelpDialog(
                 CleanKitTool.TEXT_TO_SPEECH -> {
                     GuideStepItem(
                         badge = "TEXT",
-                        badgeColor = TtsCoral,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "tts_guide_step1_title", "1. Paste your script"),
                         desc = stringRes(
                             strings,
@@ -122,7 +122,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "VIDEO",
-                        badgeColor = CleanRecColors.AccentCyan,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "tts_guide_step2_title", "2. Fit to video or tune voice"),
                         desc = stringRes(
                             strings,
@@ -132,7 +132,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "DUB",
-                        badgeColor = Color(0xFF2EE59D),
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "tts_guide_step3_title", "3. Save .WAV or Dub Video"),
                         desc = stringRes(
                             strings,
@@ -156,12 +156,12 @@ fun HelpDialog(
                 else -> {
                     GuideStepItem(
                         badge = "REC",
-                        badgeColor = CleanRecColors.AccentCyan,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "guide_step1_title", "1. Start recording"),
                         desc = stringRes(
                             strings,
                             "guide_step1_desc",
-                            "Tap START and allow capture. Recording starts after the selected delay."
+                            "Tap START and allow capture. Recording starts after 3 seconds."
                         )
                     )
                     GuideStepItem(
@@ -176,7 +176,7 @@ fun HelpDialog(
                     )
                     GuideStepItem(
                         badge = "CUT",
-                        badgeColor = CleanRecColors.AccentSecondary,
+                        badgeColor = accentBtn,
                         title = stringRes(strings, "guide_step3_title", "3. Trim & Share"),
                         desc = stringRes(
                             strings,

@@ -35,6 +35,13 @@ kotlin {
                 api("androidx.core:core-ktx:1.10.1")
             }
         }
+        val androidInstrumentedTest by getting {
+            dependencies {
+                implementation("androidx.test:runner:1.5.2")
+                implementation("androidx.test.ext:junit:1.1.5")
+                implementation("androidx.compose.ui:ui-test-junit4:1.5.4")
+            }
+        }
         val iosX64Main by getting
         val iosArm64Main by getting
         val iosSimulatorArm64Main by getting
@@ -47,6 +54,11 @@ kotlin {
     }
 }
 
+dependencies {
+    add("debugImplementation", "androidx.compose.ui:ui-test-manifest:1.5.4")
+    add("androidTestImplementation", "androidx.compose.ui:ui-test-manifest:1.6.7")
+}
+
 android {
     compileSdk = (findProperty("android.compileSdk") as String).toInt()
     namespace = "com.lockrion.cleanrec.common"
@@ -56,6 +68,8 @@ android {
     sourceSets["main"].resources.srcDirs("src/commonMain/composeResources")
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        targetSdk = (findProperty("android.compileSdk") as String).toInt()
         minSdk = (findProperty("android.minSdk") as String).toInt()
     }
     compileOptions {
@@ -65,4 +79,8 @@ android {
     kotlin {
         jvmToolchain(17)
     }
+}
+
+dependencies {
+    add("androidTestImplementation", "androidx.test.espresso:espresso-core:3.7.0")
 }

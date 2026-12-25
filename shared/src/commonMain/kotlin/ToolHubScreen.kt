@@ -65,7 +65,7 @@ fun ToolHubScreen(
             id = CleanKitTool.SCREEN_RECORDER,
             badge = "REC • 1080P",
             title = stringRes(strings, "hub_screen_title", "Screen Recorder"),
-            description = stringRes(strings, "hub_screen_card_desc", "Screen and audio recording, FPS and quality"),
+            description = stringRes(strings, "hub_screen_card_desc", "Screen and audio recording"),
             buttonText = openLabel,
             accentColor = CleanRecColors.AccentCyan
         ),

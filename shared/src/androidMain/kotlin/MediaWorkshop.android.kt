@@ -421,7 +421,7 @@ private suspend fun mergeVideosZeroLoss(
     }
 }
 
-private suspend fun mirrorVideoOpenGl(
+internal suspend fun mirrorVideoOpenGl(
     context: Context,
     sourceUri: Uri,
     compress: Boolean = false
@@ -923,7 +923,7 @@ private fun extractScaledPreviewBitmap(context: Context, uri: Uri, timeUs: Long,
     }
 }
 
-private fun extractFullFrameBitmap(context: Context, uri: Uri, timeUs: Long): Bitmap? {
+internal fun extractFullFrameBitmap(context: Context, uri: Uri, timeUs: Long): Bitmap? {
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(context, uri)
@@ -936,15 +936,22 @@ private fun extractFullFrameBitmap(context: Context, uri: Uri, timeUs: Long): Bi
     }
 }
 
-private suspend fun executePhotoOp(
+internal suspend fun executePhotoOp(
     context: Context,
     sourceUri: Uri,
     op: MediaWorkshopOp
 ): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
     return@withContext try {
-        val decoded = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+        val raw = context.contentResolver.openInputStream(sourceUri)?.use { input ->
             BitmapFactory.decodeStream(input)
         } ?: return@withContext WorkshopStatus.ERROR to null
+        val decoded = try {
+            normalizePhotoOrientation(context, sourceUri, raw)
+        } catch (e: Exception) {
+            raw.recycle()
+            throw e
+        }
+        if (decoded !== raw) raw.recycle()
 
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
@@ -954,12 +961,12 @@ private suspend fun executePhotoOp(
                 try {
                     val format = when (op) {
                         MediaWorkshopOp.PHOTO_PNG -> Bitmap.CompressFormat.PNG
-                        MediaWorkshopOp.PHOTO_WEBP -> Bitmap.CompressFormat.WEBP
+                        MediaWorkshopOp.PHOTO_WEBP -> webpPhotoFormat()
                         else -> Bitmap.CompressFormat.JPEG
                     }
                     val extension = when (format) {
                         Bitmap.CompressFormat.PNG -> "png"
-                        Bitmap.CompressFormat.WEBP -> "webp"
+                        webpPhotoFormat() -> "webp"
                         else -> "jpg"
                     }
                     val quality = when (op) {
@@ -1004,6 +1011,40 @@ private suspend fun executePhotoOp(
     }
 }
 
+private fun normalizePhotoOrientation(context: Context, uri: Uri, source: Bitmap): Bitmap {
+    val orientation = if (Build.VERSION.SDK_INT >= 24) {
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use {
+                android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+            }
+        }.getOrNull() ?: 1
+    } else {
+        // Framework ExifInterface requires a file path before API 24.
+        val temp = File.createTempFile("photo_exif_", ".img", context.cacheDir)
+        try {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().use { input.copyTo(it) }
+                }
+                android.media.ExifInterface(temp.absolutePath).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+            }.getOrDefault(1)
+        } finally { temp.delete() }
+    }
+    val matrix = android.graphics.Matrix().apply {
+        when (orientation) {
+            2 -> setScale(-1f, 1f)
+            3 -> setRotate(180f)
+            4 -> setScale(1f, -1f)
+            5 -> { setRotate(90f); postScale(-1f, 1f) }
+            6 -> setRotate(90f)
+            7 -> { setRotate(-90f); postScale(-1f, 1f) }
+            8 -> setRotate(-90f)
+            else -> return source
+        }
+    }
+    return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+}
+
 private fun transformPhoto(source: Bitmap, op: MediaWorkshopOp): Bitmap {
     val angle = when (op) {
         MediaWorkshopOp.PHOTO_ROTATE_90 -> 90f
@@ -1044,6 +1085,11 @@ private fun transformPhoto(source: Bitmap, op: MediaWorkshopOp): Bitmap {
     return source
 }
 
+@Suppress("DEPRECATION")
+private fun webpPhotoFormat(): Bitmap.CompressFormat =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
+    else Bitmap.CompressFormat.WEBP
+
 private fun saveBitmapToPictures(
     context: Context,
     bitmap: Bitmap,
@@ -1057,7 +1103,7 @@ private fun saveBitmapToPictures(
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Images.Media.MIME_TYPE, when (format) {
                     Bitmap.CompressFormat.PNG -> "image/png"
-                    Bitmap.CompressFormat.WEBP -> "image/webp"
+                    webpPhotoFormat() -> "image/webp"
                     else -> "image/jpeg"
                 })
                 put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/CleanKit")
@@ -1099,11 +1145,13 @@ private fun saveBitmapToPictures(
 }
 
 
-private suspend fun rotateVideoMetadata(context: Context, uri: Uri, angle: Int, speed: Double = 1.0): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
+internal suspend fun rotateVideoMetadata(context: Context, uri: Uri, angle: Int, speed: Double = 1.0): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
     val temp = File.createTempFile("rotate_", ".mp4", context.cacheDir)
     val extractor = MediaExtractor()
     val metadata = MediaMetadataRetriever()
     var muxer: MediaMuxer? = null
+    var adjustedAudio: File? = null
+    var audioReader: MediaExtractor? = null
     try {
         metadata.setDataSource(context, uri)
         val rotation = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
@@ -1125,6 +1173,18 @@ private suspend fun rotateVideoMetadata(context: Context, uri: Uri, angle: Int, 
             extractor.selectTrack(i)
         }
         check(hasVideo)
+        var adjustedTrack = -1
+        if (speed != 1.0 && (0 until extractor.trackCount).any {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            }) {
+            adjustedAudio = File.createTempFile("speed_audio_", ".m4a", context.cacheDir)
+            encodeSpeedAudio(context, uri, speed, adjustedAudio!!)
+            val reader = MediaExtractor()
+            audioReader = reader
+            reader.setDataSource(adjustedAudio.absolutePath)
+            adjustedTrack = output.addTrack(reader.getTrackFormat(0))
+            reader.selectTrack(0)
+        }
         output.start()
         val buffer = ByteBuffer.allocateDirect(capacity)
         val info = MediaCodec.BufferInfo()
@@ -1136,6 +1196,16 @@ private suspend fun rotateVideoMetadata(context: Context, uri: Uri, angle: Int, 
             info.set(0, size, (extractor.sampleTime / speed).toLong(), flags)
             output.writeSampleData(tracks.getValue(extractor.sampleTrackIndex), buffer, info)
             extractor.advance()
+        }
+        audioReader?.let { reader ->
+            while (reader.sampleTrackIndex >= 0) {
+                buffer.clear()
+                val size = reader.readSampleData(buffer, 0)
+                if (size < 0) break
+                info.set(0, size, reader.sampleTime, 0)
+                output.writeSampleData(adjustedTrack, buffer, info)
+                reader.advance()
+            }
         }
         output.stop()
         output.release()
@@ -1149,12 +1219,158 @@ private suspend fun rotateVideoMetadata(context: Context, uri: Uri, angle: Int, 
         runCatching { muxer?.release() }
         runCatching { extractor.release() }
         runCatching { metadata.release() }
+        runCatching { audioReader?.release() }
+        adjustedAudio?.delete()
         temp.delete()
     }
 }
 
 
-private suspend fun replaceVideoAudio(context: Context, videoUri: Uri, audioUri: Uri): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
+// Decode to PCM, resample in frame units, then encode a new AAC track.
+// Unlike retimestamping compressed AAC, this changes the actual sample count.
+private suspend fun encodeSpeedAudio(context: Context, uri: Uri, speed: Double, target: File) {
+    require(speed.isFinite() && speed > 0.0)
+    val source = MediaExtractor()
+    val pcm = File.createTempFile("speed_pcm_", ".raw", context.cacheDir)
+    var decoder: MediaCodec? = null
+    var encoder: MediaCodec? = null
+    var muxer: MediaMuxer? = null
+    try {
+        source.setDataSource(context, uri, null)
+        val track = (0 until source.trackCount).first { source.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+        val format = source.getTrackFormat(track)
+        source.selectTrack(track)
+        val dec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+        decoder = dec
+        dec.configure(format, null, null, 0)
+        dec.start()
+        var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        var inputDone = false
+        var outputDone = false
+        var frame = 0L
+        var next = 0.0
+        var lastProgress = android.os.SystemClock.elapsedRealtime()
+        val info = MediaCodec.BufferInfo()
+        pcm.outputStream().buffered().use { out ->
+            while (!outputDone) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                check(android.os.SystemClock.elapsedRealtime() - lastProgress < 30000) { "Audio decoder stalled" }
+                if (!inputDone) {
+                    val i = dec.dequeueInputBuffer(10000)
+                    if (i >= 0) {
+                        val b = dec.getInputBuffer(i)!!
+                        b.clear()
+                        val n = source.readSampleData(b, 0)
+                        if (n < 0) {
+                            dec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            dec.queueInputBuffer(i, 0, n, source.sampleTime, 0)
+                            source.advance()
+                        }
+                        lastProgress = android.os.SystemClock.elapsedRealtime()
+                    }
+                }
+                val i = dec.dequeueOutputBuffer(info, 10000)
+                if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val f = dec.outputFormat
+                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    check(!f.containsKey("pcm-encoding") || f.getInteger("pcm-encoding") == android.media.AudioFormat.ENCODING_PCM_16BIT)
+                } else if (i >= 0) {
+                    val b = dec.getOutputBuffer(i)!!
+                    b.position(info.offset)
+                    b.limit(info.offset + info.size)
+                    val sample = ByteArray(channels * 2)
+                    while (b.remaining() >= sample.size) {
+                        b.get(sample)
+                        while (next < frame + 1.0) {
+                            out.write(sample)
+                            next += speed
+                        }
+                        frame++
+                    }
+                    outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    dec.releaseOutputBuffer(i, false)
+                    lastProgress = android.os.SystemClock.elapsedRealtime()
+                }
+            }
+        }
+        dec.stop(); dec.release(); decoder = null
+        check(pcm.length() > 0)
+        val enc = MediaCodec.createEncoderByType("audio/mp4a-latm")
+        encoder = enc
+        val aac = MediaFormat.createAudioFormat("audio/mp4a-latm", rate, channels)
+        aac.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+        aac.setInteger(MediaFormat.KEY_BIT_RATE, 128000)
+        enc.configure(aac, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        enc.start()
+        val writer = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        muxer = writer
+        var outputTrack = -1
+        var samples = 0L
+        inputDone = false; outputDone = false
+        lastProgress = android.os.SystemClock.elapsedRealtime()
+        pcm.inputStream().buffered().use { input ->
+            while (!outputDone) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                check(android.os.SystemClock.elapsedRealtime() - lastProgress < 30000) { "Audio encoder stalled" }
+                if (!inputDone) {
+                    val i = enc.dequeueInputBuffer(10000)
+                    if (i >= 0) {
+                        val b = enc.getInputBuffer(i)!!
+                        b.clear()
+                        val frameBytes = channels * 2
+                        val bytes = ByteArray(minOf(b.remaining(), 16384) / frameBytes * frameBytes)
+                        check(bytes.isNotEmpty())
+                        var n = 0
+                        while (n < bytes.size) {
+                            val count = input.read(bytes, n, bytes.size - n)
+                            if (count < 0) break
+                            n += count
+                        }
+                        val pts = samples * 1000000L / rate
+                        if (n == 0) {
+                            enc.queueInputBuffer(i, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            check(n % frameBytes == 0)
+                            b.put(bytes, 0, n)
+                            enc.queueInputBuffer(i, 0, n, pts, 0)
+                            samples += n / frameBytes
+                        }
+                        lastProgress = android.os.SystemClock.elapsedRealtime()
+                    }
+                }
+                val i = enc.dequeueOutputBuffer(info, 10000)
+                if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    outputTrack = writer.addTrack(enc.outputFormat)
+                    writer.start()
+                } else if (i >= 0) {
+                    if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        check(outputTrack >= 0)
+                        val b = enc.getOutputBuffer(i)!!
+                        b.position(info.offset); b.limit(info.offset + info.size)
+                        writer.writeSampleData(outputTrack, b, info)
+                    }
+                    outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    enc.releaseOutputBuffer(i, false)
+                    lastProgress = android.os.SystemClock.elapsedRealtime()
+                }
+            }
+        }
+        writer.stop(); writer.release(); muxer = null
+    } finally {
+        runCatching { decoder?.release() }
+        runCatching { encoder?.release() }
+        runCatching { muxer?.release() }
+        runCatching { source.release() }
+        pcm.delete()
+    }
+}
+
+internal suspend fun replaceVideoAudio(context: Context, videoUri: Uri, audioUri: Uri): Pair<WorkshopStatus, String?> = withContext(Dispatchers.IO) {
     val video = MediaExtractor()
     val audio = MediaExtractor()
     val metadata = MediaMetadataRetriever()

@@ -21,8 +21,8 @@ android {
         applicationId = "com.lockrion.cleanrec"
         minSdk = (findProperty("android.minSdk") as String).toInt()
         targetSdk = (findProperty("android.targetSdk") as String).toInt()
-        versionCode = 13
-        versionName = "2.2.1"
+        versionCode = 14
+        versionName = "3.0.0"
     }
     buildTypes {
         getByName("release") {

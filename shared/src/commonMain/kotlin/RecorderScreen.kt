@@ -35,9 +35,6 @@ fun RecorderScreen(
     var recordMic by rememberSaveable { mutableStateOf(true) }
     var recordInternal by rememberSaveable { mutableStateOf(true) }
     var qualityHeight by rememberSaveable { mutableStateOf(1080) }
-    var frameRate by rememberSaveable { mutableStateOf(30) }
-    var bitrateMbps by rememberSaveable { mutableStateOf(6) }
-    var delaySeconds by rememberSaveable { mutableStateOf(5) }
     var elapsedSeconds by remember { mutableStateOf(0) }
 
     LaunchedEffect(isRecording) {
@@ -104,7 +101,7 @@ fun RecorderScreen(
                                 recorder.stopRecording()
                             } else {
                                 recorder.startRecording(
-                                    RecordingConfig(recordMic, recordInternal, qualityHeight, frameRate, bitrateMbps, delaySeconds)
+                                    RecordingConfig(recordMic, recordInternal, qualityHeight, frameRate = 30, bitrateMbps = if (qualityHeight == 720) 3 else 6, delaySeconds = 3)
                                 )
                             }
                         }
@@ -125,9 +122,6 @@ fun RecorderScreen(
                         onRecordInternalChange = { recordInternal = it },
                         qualityHeight = qualityHeight,
                         onQualityChange = { qualityHeight = it },
-                        frameRate = frameRate, onFrameRateChange = { frameRate = it },
-                        bitrateMbps = bitrateMbps, onBitrateChange = { bitrateMbps = it },
-                        delaySeconds = delaySeconds, onDelayChange = { delaySeconds = it },
                         strings = strings
                     )
                 }
@@ -167,7 +161,7 @@ fun RecorderScreen(
                                 recorder.stopRecording()
                             } else {
                                 recorder.startRecording(
-                                    RecordingConfig(recordMic, recordInternal, qualityHeight, frameRate, bitrateMbps, delaySeconds)
+                                    RecordingConfig(recordMic, recordInternal, qualityHeight, frameRate = 30, bitrateMbps = if (qualityHeight == 720) 3 else 6, delaySeconds = 3)
                                 )
                             }
                         }
@@ -182,9 +176,6 @@ fun RecorderScreen(
                     onRecordInternalChange = { recordInternal = it },
                     qualityHeight = qualityHeight,
                     onQualityChange = { qualityHeight = it },
-                        frameRate = frameRate, onFrameRateChange = { frameRate = it },
-                        bitrateMbps = bitrateMbps, onBitrateChange = { bitrateMbps = it },
-                        delaySeconds = delaySeconds, onDelayChange = { delaySeconds = it },
                     strings = strings
                 )
             }
@@ -265,9 +256,6 @@ private fun SettingsCard(
     onRecordInternalChange: (Boolean) -> Unit,
     qualityHeight: Int,
     onQualityChange: (Int) -> Unit,
-    frameRate: Int, onFrameRateChange: (Int) -> Unit,
-    bitrateMbps: Int, onBitrateChange: (Int) -> Unit,
-    delaySeconds: Int, onDelayChange: (Int) -> Unit,
     strings: Map<String, String>
 ) {
     Column(
@@ -328,25 +316,6 @@ private fun SettingsCard(
                         onClick = { if (!isRecording) onQualityChange(res) }
                     )
                 }
-            }
-        }
-        RecorderOptionRow(stringRes(strings, "rec_fps", "Frame rate (FPS)"), listOf(24, 30, 60), frameRate, !isRecording, onFrameRateChange)
-        RecorderOptionRow(stringRes(strings, "rec_bitrate", "Bitrate (Mbps)"), listOf(3, 6, 12), bitrateMbps, !isRecording, onBitrateChange)
-        RecorderOptionRow(stringRes(strings, "rec_delay", "Start delay (sec)"), listOf(0, 3, 5, 10), delaySeconds, !isRecording, onDelayChange)
-    }
-}
-
-@Composable
-private fun RecorderOptionRow(title: String, options: List<Int>, selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CleanRecColors.TextPrimary)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEach { option ->
-                CleanRecActionButton(text = option.toString(), modifier = Modifier.weight(1f),
-                    bgColor = if (option == selected) CleanRecColors.AccentCyan else CleanRecColors.BgDark,
-                    textColor = if (option == selected) CleanRecColors.BgDark else CleanRecColors.TextSecondary,
-                    shape = CleanRecShapes.Button, fontSize = 13.sp, paddingH = 6.dp, paddingV = 8.dp,
-                    onClick = { if (enabled) onSelect(option) })
             }
         }
     }

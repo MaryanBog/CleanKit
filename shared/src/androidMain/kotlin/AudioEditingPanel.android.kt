@@ -2,6 +2,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
+import android.media.MediaMetadataRetriever
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
@@ -22,40 +23,97 @@ import java.io.RandomAccessFile
 import java.nio.ByteOrder
 
 @Composable
-actual fun AudioEditingPanel(strings: Map<String, String>, disabled: Boolean, onSaved: () -> Unit) {
+actual fun AudioEditingPanel(strings: Map<String, String>, disabled: Boolean, mode: Int, repository: VoiceRepository, onBack: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val saved by rememberUpdatedState(onSaved)
     val ru = strings["hub_extract_title"]?.contains("Аудио", ignoreCase = true) == true
     fun tr(en: String, russian: String) = if (ru) russian else en
     var files by remember { mutableStateOf(emptyList<Uri>()) }
-    var start by remember { mutableStateOf("0") }
-    var end by remember { mutableStateOf("") }
+    var duration by remember { mutableStateOf(0f) }
+    var start by remember { mutableStateOf(0f) }
+    var end by remember { mutableStateOf(0f) }
     var gain by remember { mutableStateOf(1f) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var libraryOpen by remember { mutableStateOf(false) }
+    var library by remember { mutableStateOf(emptyList<RecordedAudio>()) }
+    var libraryError by remember { mutableStateOf(false) }
+    fun select(uri: Uri) {
+        files = listOf(uri); duration = 0f; start = 0f; end = 0f
+        if (mode == 1) scope.launch {
+            val seconds = withContext(Dispatchers.IO) {
+                val reader = MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(context, uri)
+                    (reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000f
+                } catch (_: Exception) { 0f } finally { runCatching { reader.release() } }
+            }
+            if (files == listOf(uri)) { duration = seconds; end = seconds }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { result ->
         if (result.isNotEmpty()) files = result
     }
-    val enabled = !disabled && !busy && Build.VERSION.SDK_INT >= 29
-    val from = start.toDoubleOrNull()
-    val to = end.toDoubleOrNull()
-    val valid = from != null && from.isFinite() && from >= 0 && from <= 86400 &&
-        (end.isBlank() || (to != null && to.isFinite() && to > from && to <= 86400))
-    Divider()
-    Text(tr("Audio editing · WAV", "Редактирование аудио · WAV"), color = CleanRecColors.TextPrimary)
-    Button(onClick = { picker.launch("audio/*") }, enabled = enabled) {
-        Text(tr("Select audio files", "Выбрать аудиофайлы"))
+    val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) select(uri)
     }
-    Text(tr("Selected: ${files.size}", "Выбрано: ${files.size}"), color = CleanRecColors.TextSecondary)
-    Text(tr("Files are joined in selection order. Trim applies to the combined audio.", "Файлы объединяются в порядке выбора. Обрезка применяется к общему аудио."), color = CleanRecColors.TextSecondary)
-    OutlinedTextField(start, { start = it }, label = { Text(tr("Start (seconds)", "Начало (секунды)")) }, enabled = enabled, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(end, { end = it }, label = { Text(tr("End (empty = full)", "Конец (пусто = до конца)")) }, enabled = enabled, singleLine = true, modifier = Modifier.fillMaxWidth())
-    Text(tr("Volume: ${(gain * 100).toInt()}%", "Громкость: ${(gain * 100).toInt()}%"), color = CleanRecColors.TextPrimary)
-    Slider(value = gain, onValueChange = { gain = it }, valueRange = 0f..2f, enabled = enabled)
+    val enabled = !disabled && !busy && Build.VERSION.SDK_INT >= 29
+    val from = if (mode == 1) start.toDouble() else 0.0
+    val to = if (mode == 1) end.toDouble() else null
+    val valid = when (mode) {
+        1 -> duration > 0f && end > start
+        2 -> files.size >= 2
+        else -> files.size == 1
+    }
+    val titles = listOf(tr("Trim audio", "Обрезать аудио"), tr("Join audio", "Объединить аудио"), tr("Adjust volume", "Изменить громкость"), tr("Convert to WAV", "Конвертировать в WAV"))
+    OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tr("Back to tools", "К инструментам")) }
+    Text(titles[mode - 1], color = CleanRecColors.TextPrimary)
+    Button(onClick = {
+        libraryError = false
+        libraryOpen = true
+        scope.launch { try { library = repository.getRecordedAudios("") } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { libraryError = true } }
+    }, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(tr("Choose from my audio", "Выбрать из моих аудио")) }
+    OutlinedButton(onClick = { if (mode == 2) picker.launch("audio/*") else singlePicker.launch("audio/*") }, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(tr("Choose from phone", "Выбрать файл с телефона")) }
+    if (libraryOpen) {
+        AlertDialog(onDismissRequest = { libraryOpen = false }, title = { Text(tr("My audio", "Мои аудио")) }, text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                if (library.isEmpty()) item { Text(if (libraryError) tr("Cannot load audio", "Не удалось загрузить аудио") else tr("No audio found", "Нет аудиозаписей")) }
+                items(library.size) { index ->
+                    val audio = library[index]
+                    OutlinedButton(onClick = {
+                        val uri = Uri.parse(audio.id)
+                        if (mode == 2) { if (uri !in files) files = files + uri } else { select(uri); libraryOpen = false }
+                    }, modifier = Modifier.fillMaxWidth(), enabled = mode != 2 || Uri.parse(audio.id) !in files) { Text(audio.name) }
+                }
+            }
+        }, confirmButton = { Button(onClick = { libraryOpen = false }) { Text(tr("Done", "Готово")) } })
+    }
+    files.forEachIndexed { index, uri ->
+        val name = remember(uri) {
+            runCatching { context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+        }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(name, modifier = Modifier.weight(1f), color = CleanRecColors.TextSecondary)
+            if (mode == 2) {
+                OutlinedButton(enabled = enabled && index > 0, onClick = { files = files.toMutableList().apply { add(index - 1, removeAt(index)) } }) { Text("↑") }
+                OutlinedButton(enabled = enabled && index < files.lastIndex, onClick = { files = files.toMutableList().apply { add(index + 1, removeAt(index)) } }) { Text("↓") }
+            }
+        }
+    }
+    if (mode == 1 && duration > 0f) {
+        Text(tr("Start: ${start.toInt()} s", "Начало: ${start.toInt()} с"))
+        Slider(value = start, onValueChange = { start = it.coerceAtMost(end) }, valueRange = 0f..duration, enabled = enabled)
+        Text(tr("End: ${end.toInt()} s", "Конец: ${end.toInt()} с"))
+        Slider(value = end, onValueChange = { end = it.coerceAtLeast(start) }, valueRange = 0f..duration, enabled = enabled)
+    }
+    if (mode == 3 && files.isNotEmpty()) {
+        Text(tr("Volume: ${(gain * 100).toInt()}%", "Громкость: ${(gain * 100).toInt()}%"))
+        Slider(value = gain, onValueChange = { gain = it }, valueRange = 0f..2f, enabled = enabled)
+    }
     Button(enabled = enabled && valid && files.isNotEmpty(), onClick = {
         val input = files.toList()
-        val begin = from ?: 0.0
+        val begin = from
         val finish = to
         val volume = gain
         busy = true
@@ -68,7 +126,7 @@ actual fun AudioEditingPanel(strings: Map<String, String>, disabled: Boolean, on
             catch (_: Exception) { error = true }
             finally { busy = false }
         }
-    }) { Text(tr("Export WAV", "Сохранить WAV")) }
+    }) { Text(tr("Save (WAV)", "Сохранить (WAV)")) }
     if (busy) CircularProgressIndicator()
     if (error) Text(tr("Export failed. Check format, matching sample rates/channels, and free space.", "Ошибка. Проверьте формат, частоту, число каналов и свободное место."), color = CleanRecColors.AccentRed)
 }

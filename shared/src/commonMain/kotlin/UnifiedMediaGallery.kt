@@ -56,7 +56,8 @@ fun UnifiedMediaGallery(
     voiceRepository: VoiceRepository = rememberVoiceRepository(),
     workshop: MediaWorkshopController = rememberMediaWorkshop(),
     ttsController: TextToSpeechController = rememberTextToSpeechController(),
-    refreshTrigger: Any? = Unit
+    refreshTrigger: Any? = Unit,
+    lockFilter: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     val playingId by voiceRepository.playingId.collectAsState()
@@ -131,7 +132,7 @@ fun UnifiedMediaGallery(
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
+        if (!lockFilter) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CleanRecShapes.Button)

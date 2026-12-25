@@ -49,8 +49,7 @@ fun TextToSpeechScreen(
     val playingId by repository.playingId.collectAsState()
 
     var scriptText by rememberSaveable { mutableStateOf("") }
-    var speed by rememberSaveable { mutableStateOf(1.1f) }
-    var pauseMs by rememberSaveable { mutableStateOf(0) }
+    var speed by rememberSaveable { mutableStateOf(1.0f) }
 
     var savedAudios by remember { mutableStateOf<List<RecordedAudio>>(emptyList()) }
     var dubbedVideos by remember { mutableStateOf<List<RecordedVideo>>(emptyList()) }
@@ -163,9 +162,9 @@ fun TextToSpeechScreen(
                                     }
                                 )
                                 CleanRecActionButton(
-                                    text = stringRes(strings, "tts_fit_video", "Fit Video"),
+                                    text = stringRes(strings, "tts_fit_video", "Select video"),
                                     bgColor = CleanRecColors.BgDark,
-                                    textColor = CleanRecColors.AccentCyan,
+                                    textColor = TtsCoral,
                                     fontSize = 11.sp,
                                     paddingH = 10.dp,
                                     paddingV = 6.dp,
@@ -203,7 +202,7 @@ fun TextToSpeechScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(CleanRecShapes.Button)
-                                    .background(CleanRecColors.AccentCyan.copy(alpha = 0.14f))
+                                    .background(TtsCoral.copy(alpha = 0.14f))
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -212,7 +211,7 @@ fun TextToSpeechScreen(
                                     text = "🎬 ${targetVideoName ?: "Video"} ($durLabel)",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = CleanRecColors.AccentCyan,
+                                    color = TtsCoral,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -287,13 +286,6 @@ fun TextToSpeechScreen(
                             )
                         }
 
-                        Column {
-                            Text("${stringRes(strings, "tts_sentence_pause", "Sentence pause")}: $pauseMs ${if (strings["tts_sentence_pause"] == "Пауза между предложениями") "мс" else "ms"}", color = CleanRecColors.TextPrimary, fontSize = 12.sp)
-                            Slider(value = pauseMs.toFloat(), onValueChange = { pauseMs = (it / 100).toInt() * 100 },
-                                valueRange = 0f..1000f, steps = 9,
-                                enabled = !isSpeaking && saveState != TtsSaveState.SAVING,
-                                colors = SliderDefaults.colors(thumbColor = TtsCoral, activeTrackColor = TtsCoral, inactiveTrackColor = CleanRecColors.BgDark))
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -313,17 +305,17 @@ fun TextToSpeechScreen(
                                     if (isSpeaking) {
                                         tts.stopSpeaking()
                                     } else if (isReady && scriptText.isNotBlank() && saveState != TtsSaveState.SAVING) {
-                                        tts.speakPreview(TtsConfig(scriptText, speed, pauseMs))
+                                        tts.speakPreview(TtsConfig(scriptText, speed))
                                     }
                                 }
                             )
 
                             val saveBtnLabel = when {
                                 saveState == TtsSaveState.SAVING -> stringRes(strings, "tts_saving", "SAVING...")
-                                targetVideoUri != null -> stringRes(strings, "tts_dub_video", "DUB VIDEO")
-                                else -> stringRes(strings, "tts_save", "SAVE .WAV")
+                                targetVideoUri != null -> stringRes(strings, "tts_dub_video", "SAVE VIDEO")
+                                else -> stringRes(strings, "tts_save", "SAVE AUDIO")
                             }
-                            val saveBtnColor = if (targetVideoUri != null) CleanRecColors.AccentCyan else TtsCoral
+                            val saveBtnColor = TtsCoral
 
                             val canSave = isReady && scriptText.isNotBlank() && saveState != TtsSaveState.SAVING
                             Box(
@@ -334,7 +326,7 @@ fun TextToSpeechScreen(
                                     )))
                                     .clickable(enabled = canSave) {
                                         tts.synthesizeToFile(
-                                            config = TtsConfig(scriptText, speed, pauseMs),
+                                            config = TtsConfig(scriptText, speed),
                                             onSaved = {
                                                 scope.launch {
                                                     reloadFiles()

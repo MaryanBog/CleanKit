@@ -3,6 +3,7 @@ import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.RangeSlider
 import androidx.compose.material.SliderDefaults
@@ -93,8 +94,8 @@ actual fun VideoTrimEditor(
 
                     CleanRecActionButton(
                         text = stringRes(strings, "trim_save", "Save"),
-                        bgColor = CleanRecColors.AccentCyan,
-                        textColor = CleanRecColors.BgDark,
+                        bgColor = MaterialTheme.colors.primary,
+                        textColor = MaterialTheme.colors.onPrimary,
                         shape = CleanRecShapes.Button,
                         fontSize = 13.sp,
                         paddingH = 14.dp,
@@ -155,7 +156,7 @@ actual fun VideoTrimEditor(
                                 text = stringRes(strings, "trim_preview", "▶ Preview"),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = CleanRecColors.AccentCyan
+                                color = MaterialTheme.colors.primary
                             )
                         }
                     }
@@ -205,8 +206,8 @@ actual fun VideoTrimEditor(
                         },
                         valueRange = 0f..totalMs.toFloat(),
                         colors = SliderDefaults.colors(
-                            thumbColor = CleanRecColors.AccentCyan,
-                            activeTrackColor = CleanRecColors.AccentCyan,
+                            thumbColor = MaterialTheme.colors.primary,
+                            activeTrackColor = MaterialTheme.colors.primary,
                             inactiveTrackColor = CleanRecColors.BgDark
                         )
                     )
@@ -284,7 +285,7 @@ private fun TimeBadge(
             text = formatTimeMs(ms),
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = if (highlight) CleanRecColors.AccentCyan else CleanRecColors.TextPrimary
+            color = if (highlight) MaterialTheme.colors.primary else CleanRecColors.TextPrimary
         )
     }
 }

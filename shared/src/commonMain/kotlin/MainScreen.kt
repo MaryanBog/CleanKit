@@ -64,7 +64,8 @@ fun MainScreen() {
         )
     }
 
-    CleanRecTheme {
+    val moduleAccent = desktopModules.firstOrNull { it.tool == activeTool }?.color ?: CleanRecColors.AccentCyan
+    CleanRecTheme(accent = if (showSettings) CleanRecColors.AccentCyan else moduleAccent) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = CleanRecColors.BgDark
@@ -99,7 +100,7 @@ fun MainScreen() {
                         CleanRecActionButton(
                             text = "← ${stringRes(strings, "hub_back", "Hub")}",
                             bgColor = CleanRecColors.SurfaceDark,
-                            textColor = CleanRecColors.AccentCyan,
+                            textColor = moduleAccent,
                             shape = CleanRecShapes.Button,
                             paddingH = 12.dp,
                             paddingV = 6.dp,
